@@ -16,7 +16,7 @@ $user = current_user();
     <link rel="stylesheet" href="<?= e(asset('css/layout.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/components.css')) ?>">
     <?php if (!empty($page['css'])): ?>
-        <link rel="stylesheet" href="<?= e(asset('css/pages/' . $page['css'] . '.css')) ?>">
+        <link rel="stylesheet" href="<?= e(asset('css/pages/' . $page['css'] . '.css')) ?>?v=20261129">
     <?php endif; ?>
 </head>
 <body class="app-body">
@@ -24,7 +24,7 @@ $user = current_user();
     <?php partial('layouts/sidebar', ['menuTree' => $menuTree, 'activeModule' => $page['module']]); ?>
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
     <div class="main">
-        <header class="topbar">
+        <header class="topbar<?= $page['title'] === 'Đề xuất lô hàng xuất kho theo FEFO' ? ' fefo-topbar' : '' ?>">
             <button type="button" class="icon-btn" id="sidebarToggle" aria-label="Mở/đóng menu"><?= icon('menu', 20) ?></button>
             <div class="topbar-title"><?= e(config('name')) ?> &middot; <?= e(config('tagline')) ?></div>
             <div class="topbar-user">
@@ -40,9 +40,11 @@ $user = current_user();
                 </form>
             </div>
         </header>
-        <main class="content">
+        <main class="content<?= in_array($page['title'], ['Chi tiết yêu cầu xuất kho', 'Danh sách yêu cầu xuất kho', 'Lập yêu cầu xuất kho', 'Đề xuất lô hàng xuất kho theo FEFO', 'Lập phiếu xuất kho'], true) ? ' no-breadcrumb' : '' ?><?= $page['title'] === 'Đề xuất lô hàng xuất kho theo FEFO' ? ' fefo-layout' : '' ?>">
             <?php
-            render_breadcrumb($page['breadcrumb']);
+            if (!in_array($page['title'], ['Chi tiết yêu cầu xuất kho', 'Danh sách yêu cầu xuất kho', 'Lập yêu cầu xuất kho', 'Đề xuất lô hàng xuất kho theo FEFO', 'Lập phiếu xuất kho'], true)) {
+                render_breadcrumb($page['breadcrumb']);
+            }
             render_page_title($page['title'], $page['subtitle'], $page['actions']);
             render_flash();
             echo $content;

@@ -33,7 +33,7 @@
 .err-msg { display: block; color: var(--danger); font-size: 12.5px; margin-top: 4px; }
 .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 16px; align-items: end; }
 .filter-grid .field { margin-bottom: 4px; }
-.filter-actions { display: flex; gap: 8px; }
+.filter-actions { display: flex; gap: 8px; flex-wrap: nowrap; }
 .filter-card { padding-bottom: 14px; }
 
 /* Bảng */

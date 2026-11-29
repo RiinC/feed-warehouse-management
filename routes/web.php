@@ -87,6 +87,17 @@ $router->get('vi-tri-luu-tru', [ViTriLuuTruController::class, 'index'], 'vi-tri-
 
 // ---- xuat-kho ----
 $router->get('xuat-kho/yeu-cau', [XuatKhoController::class, 'requests'], 'xuat-kho', 'view');
+$router->get('xuat-kho/yeu-cau/create', [XuatKhoController::class, 'createRequest'], 'xuat-kho', 'request');
+$router->post('xuat-kho/yeu-cau/store', [XuatKhoController::class, 'storeRequest'], 'xuat-kho', 'request');
+$router->get('xuat-kho/yeu-cau/edit', [XuatKhoController::class, 'editRequest'], 'xuat-kho', 'request');
+$router->post('xuat-kho/yeu-cau/update', [XuatKhoController::class, 'updateRequest'], 'xuat-kho', 'request');
+$router->get('xuat-kho/yeu-cau/detail', [XuatKhoController::class, 'detailRequest'], 'xuat-kho', 'view');
+$router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
+$router->post('xuat-kho/yeu-cau/approve/save', [XuatKhoController::class, 'saveApproval'], 'xuat-kho', 'approve');
+$router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
+$router->post('xuat-kho/fefo/accept', [XuatKhoController::class, 'acceptFefo'], 'xuat-kho', 'fefo');
+$router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
+$router->post('xuat-kho/phieu-xuat/store', [XuatKhoController::class, 'storeIssue'], 'xuat-kho', 'issue');
 
 // =====================================================================================
 // CHỜ TRIỂN KHAI — các route thao tác/trang con (đã gỡ khỏi Sidebar, chưa đăng ký)
@@ -149,20 +160,6 @@ $router->get('xuat-kho/yeu-cau', [XuatKhoController::class, 'requests'], 'xuat-k
 // $router->get('vi-tri-luu-tru/edit', [ViTriLuuTruController::class, 'edit'], 'vi-tri-luu-tru', 'edit');
 // TODO UC14 — Ngừng sử dụng vị trí lưu trữ  [quyền: vi-tri-luu-tru/stop]
 // $router->get('vi-tri-luu-tru/stop-using', [ViTriLuuTruController::class, 'stopUsing'], 'vi-tri-luu-tru', 'stop');
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - XUẤT KHO  (trang chính: xuat-kho/yeu-cau)
-// ------------------------------------------------------------------
-// TODO UC18 — Lập yêu cầu xuất kho  [quyền: xuat-kho/request]
-// $router->get('xuat-kho/yeu-cau/create', [XuatKhoController::class, 'createRequest'], 'xuat-kho', 'request');
-// TODO UC19 — Sửa yêu cầu xuất kho  [quyền: xuat-kho/request]
-// $router->get('xuat-kho/yeu-cau/edit', [XuatKhoController::class, 'editRequest'], 'xuat-kho', 'request');
-// TODO UC21 — Phê duyệt yêu cầu xuất kho  [quyền: xuat-kho/approve]
-// $router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
-// TODO UC22 — Đề xuất lô hàng xuất kho theo FEFO  [quyền: xuat-kho/fefo]
-// $router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
-// TODO UC23 — Lập phiếu xuất kho  [quyền: xuat-kho/issue]
-// $router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
 
 // ------------------------------------------------------------------
 // CHỜ TRIỂN KHAI - KIỂM KÊ  (trang chính: kiem-ke)
