@@ -1,3 +1,12 @@
+-- =====================================================================
+-- FeedWare - DỮ LIỆU MẪU (seed_data.sql)
+-- Chạy SAU schema.sql, TRƯỚC thong-bao.sql. Chỉ 3 tệp này là đủ để
+-- dựng CSDL đầy đủ; không còn file migration riêng lẻ.
+-- Lưu ý: 7 vị trí kệ (VT010101010001, VT010102010002, VT010201010003,
+-- VT010202010004, VT010201010045, VT010202010046, VT010102010020) đã
+-- được đặt sucChuaToiDa bằng tồn thực tế + dự phòng, để không vi phạm
+-- ràng buộc sức chứa của Module 3.
+-- =====================================================================
 USE `feed_wms`;
 
 SET NAMES utf8mb4;
@@ -2215,6 +2224,26 @@ INSERT INTO `BienBanTraHang` (`maBienBanTraHang`, `maLoHang`, `maPhieuGiao`, `so
 
 
 COMMIT;
+
+-- ---------------------------------------------------------------------
+-- [39-40] Pham vi vi tri + so sach dong bang cho cac bien ban kiem ke mau (UC24)
+--   Dan xuat tu KetQuaKiemKe da seed de du lieu mau tu nhat quan (bien ban da ghi ket qua
+--   thi phai co pham vi vi tri + snapshot tuong ung).
+-- ---------------------------------------------------------------------
+INSERT INTO `PhamViKiemKe` (`maBienBanKiemKe`, `maViTri`, `trangThaiKiemTra`, `maNhanVienKiemTra`, `thoiDiemKiemTra`)
+SELECT q.`maBienBanKiemKe`, q.`maViTri`, 'Đã kiểm tra', MIN(q.`maNhanVienKiemKe`), MIN(b.`ngayBatDau`) + INTERVAL 2 HOUR
+FROM `KetQuaKiemKe` q
+JOIN `BienBanKiemKe` b ON b.`maBienBanKiemKe` = q.`maBienBanKiemKe`
+GROUP BY q.`maBienBanKiemKe`, q.`maViTri`;
+
+INSERT INTO `SnapshotTonKhoKiemKe` (`maBienBanKiemKe`, `maLoHang`, `maViTri`, `soLuongTon`, `soLuongDaGiu`)
+SELECT q.`maBienBanKiemKe`, q.`maLoHang`, q.`maViTri`, q.`soLuongSoSach`,
+       LEAST(COALESCE((SELECT t.`soLuongDaGiu` FROM `TonKho` t
+                       WHERE t.`maLoHang` = q.`maLoHang` AND t.`maViTri` = q.`maViTri`), 0), q.`soLuongSoSach`)
+FROM `KetQuaKiemKe` q
+WHERE NOT EXISTS (SELECT 1 FROM `SnapshotTonKhoKiemKe` s
+                  WHERE s.`maBienBanKiemKe` = q.`maBienBanKiemKe`
+                    AND s.`maLoHang` = q.`maLoHang` AND s.`maViTri` = q.`maViTri`);
 
 -- =====================================================================
 -- DOI SOAT SAU IMPORT: Chay cac SELECT nay de kiem tra du lieu (READ-ONLY)
