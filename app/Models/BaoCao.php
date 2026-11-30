@@ -14,7 +14,7 @@ class BaoCao extends Model
     {
         $nv = static::one("SELECT maNhanVien, vaiTro, maKho FROM NhanVien
             WHERE maNhanVien = ? AND trangThai = 'Đang làm việc'
-              AND vaiTro IN ('Ban giám đốc', 'Quản lý kho')", [$maNhanVien]);
+              AND vaiTro IN ('Ban giám đốc', 'Quản lý kho', 'Quản trị viên')", [$maNhanVien]);
         if (!$nv || ($nv['vaiTro'] === 'Quản lý kho' && empty($nv['maKho']))) {
             throw new DomainException('Bạn không có quyền xem báo cáo tồn kho.');
         }

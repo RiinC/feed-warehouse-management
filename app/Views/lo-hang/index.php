@@ -10,18 +10,19 @@ if ($invalid) {
     render_alert('warning', $invalid);
 }
 
-render_search_form([
-    'q'         => ['label' => 'Mã lô hoặc tên hàng', 'type' => 'text', 'placeholder' => 'Nhập mã lô, mã hàng hoặc tên hàng...'],
-    // Vị trí lưu trữ tách 3 ô: Kho → Khu vực → Vị trí (ô sau chỉ hiện lựa chọn thuộc ô trước)
-    'kho'       => $tenKhoCoDinh !== null
-        ? ['label' => 'Kho', 'type' => 'readonly', 'value' => $tenKhoCoDinh]
-        : ['label' => 'Kho', 'type' => 'select', 'options' => $viTriOptions['kho']],
-    'khu'       => ['label' => 'Khu vực', 'type' => 'select', 'options' => $viTriOptions['khu']]
-                   + ($tenKhoCoDinh === null ? ['parent' => 'kho', 'groups' => $viTriOptions['khuGroup']] : []),
-    'viTri'     => ['label' => 'Vị trí', 'type' => 'select', 'options' => $viTriOptions['viTri'],
-                    'parent' => 'khu', 'groups' => $viTriOptions['viTriGroup']],
-    'trangThai' => ['label' => 'Trạng thái lô hàng', 'type' => 'select', 'options' => $trangThaiOptions],
-], $filters, route('lo-hang'));
+$filtersUi = [
+    'q' => ['label' => 'Mã lô hoặc tên hàng', 'type' => 'text', 'placeholder' => 'Nhập mã lô, mã hàng hoặc tên hàng...'],
+];
+// Người dùng làm việc cố định một kho: không hiện ô lọc Kho (không cần thiết, dữ liệu đã giới hạn theo kho)
+if ($tenKhoCoDinh === null) {
+    $filtersUi['kho'] = ['label' => 'Kho', 'type' => 'select', 'options' => $viTriOptions['kho']];
+}
+$filtersUi['khu'] = ['label' => 'Khu vực', 'type' => 'select', 'options' => $viTriOptions['khu']]
+    + ($tenKhoCoDinh === null ? ['parent' => 'kho', 'groups' => $viTriOptions['khuGroup']] : []);
+$filtersUi['viTri'] = ['label' => 'Vị trí', 'type' => 'select', 'options' => $viTriOptions['viTri'],
+    'parent' => 'khu', 'groups' => $viTriOptions['viTriGroup']];
+$filtersUi['trangThai'] = ['label' => 'Trạng thái lô hàng', 'type' => 'select', 'options' => $trangThaiOptions];
+render_search_form($filtersUi, $filters, route('lo-hang'));
 
 // Kho / khu vực: mỗi tên một lần (không lặp lại theo từng vị trí)
 $lines = fn($v) => $v === null || $v === '' ? '—' : implode('<br>', array_map('e', explode('|', $v)));
@@ -42,7 +43,7 @@ $badge = ['Còn hạn' => 'badge-ok', 'Hết hạn' => 'badge-danger', 'Đã xu�
 <div class="card lo-hang-list">
     <div class="card-head"><b>Danh sách lô hàng</b><span class="muted"><?= fmt_number($total) ?> lô hàng</span></div>
     <?php
-    render_data_table([
+    $cols = [
         'maLoHang'   => 'Mã lô hàng',
         'maHangHoa'  => 'Mã hàng',
         'tenHangHoa' => 'Tên hàng',
@@ -53,7 +54,12 @@ $badge = ['Còn hạn' => 'badge-ok', 'Hết hạn' => 'badge-danger', 'Đã xu�
         'tenViTri'   => ['label' => 'Vị trí', 'class' => 'col-vitri', 'render' => $posChips],
         'soLuongTon' => ['label' => 'SL tồn (kg)', 'class' => 'num', 'render' => fn($r) => e(fmt_number($r['soLuongTon'], 2))],
         'trangThaiHienThi' => ['label' => 'Trạng thái', 'render' => fn($r) => '<span class="badge ' . e($badge[$r['trangThaiHienThi']] ?? '') . '">' . e($r['trangThaiHienThi']) . '</span>'],
-    ], $rows, [
+    ];
+    // Người dùng làm việc cố định một kho: ẩn cột Kho (mọi dòng cùng một kho)
+    if ($tenKhoCoDinh !== null) {
+        unset($cols['tenKho']);
+    }
+    render_data_table($cols, $rows, [
         'empty'   => $error ? 'Không thể thực hiện tra cứu' : ($invalid ? 'Vui lòng nhập lại tiêu chí tìm kiếm.' : ($hasFilter ? 'Không tìm thấy lô hàng' : 'Chưa có lô hàng nào.')),
         'actions' => fn($r) => '<a class="btn btn-sm" href="' . e(route('lo-hang', ['mode' => 'view', 'id' => $r['maLoHang']] + $listQuery)) . '">Xem chi tiết</a>',
     ]);

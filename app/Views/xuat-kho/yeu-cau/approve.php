@@ -1,8 +1,11 @@
 <?php
 /**
  * UC21 — Xem và phê duyệt/từ chối yêu cầu xuất kho.
- * Biến: $request (null nếu chưa chọn), $details, $pending, $error.
+ * Biến: $request (null nếu chưa chọn), $details, $pending, $error, $isDirector.
  */
+$isDirector    = !empty($isDirector);
+$approveRoute  = $isDirector ? 'xuat-kho/yeu-cau/approve-director' : 'xuat-kho/yeu-cau/approve';
+$approveSave   = $isDirector ? 'xuat-kho/yeu-cau/approve-director/save' : 'xuat-kho/yeu-cau/approve/save';
 ?>
 <?php if ($request === null): ?>
     <div class="card">
@@ -18,7 +21,7 @@
             'stt' => true,
             'empty' => 'Không có yêu cầu nào đang chờ duyệt.',
             'actions' => fn($r) => '<a class="btn btn-sm btn-primary" href="'
-                . e(route('xuat-kho/yeu-cau/approve', ['id' => $r['maYeuCauXuat']])) . '">Xem &amp; duyệt</a>',
+                . e(route($approveRoute, ['id' => $r['maYeuCauXuat']])) . '">Xem &amp; duyệt</a>',
         ]);
         ?>
     </div>
@@ -34,7 +37,7 @@
         <div class="card xk-approve-actions-card">
             <div class="card-head"><h3>Quyết định phê duyệt</h3></div>
 
-            <form method="post" action="<?= e(route('xuat-kho/yeu-cau/approve/save')) ?>">
+            <form method="post" action="<?= e(route($approveSave)) ?>">
                 <?= csrf_field() ?>
                 <input type="hidden" name="maYeuCauXuat" value="<?= e($request['maYeuCauXuat']) ?>">
                 <input type="hidden" name="action" value="approve">
@@ -47,7 +50,7 @@
             </form>
 
             <form id="rejectForm" class="xk-reject-form" method="post"
-                  action="<?= e(route('xuat-kho/yeu-cau/approve/save')) ?>" hidden data-validate novalidate>
+                  action="<?= e(route($approveSave)) ?>" hidden data-validate novalidate>
                 <?= csrf_field() ?>
                 <input type="hidden" name="maYeuCauXuat" value="<?= e($request['maYeuCauXuat']) ?>">
                 <input type="hidden" name="action" value="reject">

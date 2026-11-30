@@ -21,8 +21,11 @@ class TiepNhan extends Model
 
     /* ------------------------------ Danh sách & chứng từ ------------------------------ */
 
-    /** Chứng từ chờ tiếp nhận (phiếu giao NCC + phiếu yêu cầu nhập thành phẩm từ xưởng) còn dòng hàng cần tiếp nhận; lọc theo số chứng từ. */
-    public static function pending(string $q = ''): array
+    /**
+     * Chứng từ chờ tiếp nhận (phiếu giao NCC + yêu cầu nhập từ xưởng) còn dòng hàng cần tiếp nhận.
+     * $scopeKho: null = mọi kho (Quản trị viên/BGĐ); 'K...' = chỉ chứng từ được chỉ định cho kho này.
+     */
+    public static function pending(string $q = '', ?string $scopeKho = null): array
     {
         $p = [];
         $cond1 = '';
@@ -33,15 +36,27 @@ class TiepNhan extends Model
             $cond2 = ' AND y.maYeuCauNhap LIKE ?';
             $p = [$like, $like];
         }
+        if ($scopeKho !== null) {
+            $cond1 .= ' AND pg.maKhoNhan = ?';
+            $cond2 .= ' AND y.maKhoNhan = ?';
+            $p[] = $scopeKho;
+            $p[] = $scopeKho;
+        }
         $rows = static::all(
-            "SELECT pg.maPhieuGiao AS soChungTu, 'ncc' AS loai, ncc.tenNCC AS nguonGiao, pg.ngayGiao AS ngayGiao, pg.trangThai AS trangThaiGoc
-             FROM PhieuGiaoNCC pg JOIN NhaCungCap ncc ON ncc.maNCC = pg.maNCC
+            "SELECT pg.maPhieuGiao AS soChungTu, 'ncc' AS loai, ncc.tenNCC AS nguonGiao, pg.ngayGiao AS ngayGiao,
+                    pg.trangThai AS trangThaiGoc, pg.maKhoNhan, k.tenKho AS tenKhoNhan
+             FROM PhieuGiaoNCC pg
+             JOIN NhaCungCap ncc ON ncc.maNCC = pg.maNCC
+             LEFT JOIN Kho k ON k.maKho = pg.maKhoNhan
              WHERE pg.trangThai IN ('Chờ tiếp nhận', 'Đang tiếp nhận')
                AND EXISTS (SELECT 1 FROM ChiTietPhieuGiaoNCC c WHERE c.maPhieuGiao = pg.maPhieuGiao
                            AND COALESCE(c.soLuongThucNhan, 0) < c.soLuongGiao - 0.0005)$cond1
              UNION ALL
-             SELECT y.maYeuCauNhap, 'xuong', xs.tenXuong, DATE(y.ngayYeuCau), y.trangThai
-             FROM PhieuYeuCauNhapKho y JOIN XuongSanXuat xs ON xs.maXuong = y.maXuong
+             SELECT y.maYeuCauNhap, 'xuong', xs.tenXuong, DATE(y.ngayYeuCau), y.trangThai,
+                    y.maKhoNhan, k2.tenKho
+             FROM PhieuYeuCauNhapKho y
+             JOIN XuongSanXuat xs ON xs.maXuong = y.maXuong
+             LEFT JOIN Kho k2 ON k2.maKho = y.maKhoNhan
              WHERE y.nguonNhap = 'Xưởng sản xuất' AND y.trangThai = 'Chờ xử lý'
                AND EXISTS (SELECT 1 FROM ChiTietYeuCauNhapKho c WHERE c.maYeuCauNhap = y.maYeuCauNhap)$cond2
              ORDER BY ngayGiao DESC, soChungTu",
@@ -50,6 +65,7 @@ class TiepNhan extends Model
         foreach ($rows as &$r) {
             $r['tinhTrang'] = self::tinhTrang($r['trangThaiGoc']);
         }
+        unset($r);
         return $rows;
     }
 
@@ -70,8 +86,11 @@ class TiepNhan extends Model
         if (preg_match('/^PG\d{10}$/', $so)) {
             $h = static::one(
                 "SELECT pg.maPhieuGiao AS soChungTu, pg.ngayGiao, pg.trangThai AS trangThaiGoc, pg.ghiChu,
-                        ncc.tenNCC AS nguonGiao, pg.nguoiGiao, pg.soBienSoXe, pg.soHoaDonNCC
-                 FROM PhieuGiaoNCC pg JOIN NhaCungCap ncc ON ncc.maNCC = pg.maNCC
+                        ncc.tenNCC AS nguonGiao, pg.nguoiGiao, pg.soBienSoXe, pg.soHoaDonNCC,
+                        pg.maKhoNhan, k.tenKho AS tenKhoNhan
+                 FROM PhieuGiaoNCC pg
+                 JOIN NhaCungCap ncc ON ncc.maNCC = pg.maNCC
+                 LEFT JOIN Kho k ON k.maKho = pg.maKhoNhan
                  WHERE pg.maPhieuGiao = ?",
                 [$so]
             );
@@ -92,8 +111,10 @@ class TiepNhan extends Model
         } elseif (preg_match('/^YCNK\d{10}$/', $so)) {
             $h = static::one(
                 "SELECT y.maYeuCauNhap AS soChungTu, DATE(y.ngayYeuCau) AS ngayGiao, y.trangThai AS trangThaiGoc, y.lyDoNhap AS ghiChu,
-                        xs.tenXuong AS nguonGiao, y.maXuong
-                 FROM PhieuYeuCauNhapKho y JOIN XuongSanXuat xs ON xs.maXuong = y.maXuong
+                        xs.tenXuong AS nguonGiao, y.maXuong, y.maKhoNhan, k.tenKho AS tenKhoNhan
+                 FROM PhieuYeuCauNhapKho y
+                 JOIN XuongSanXuat xs ON xs.maXuong = y.maXuong
+                 LEFT JOIN Kho k ON k.maKho = y.maKhoNhan
                  WHERE y.maYeuCauNhap = ? AND y.nguonNhap = 'Xưởng sản xuất'",
                 [$so]
             );
@@ -199,6 +220,47 @@ class TiepNhan extends Model
     }
 
     /**
+     * D-22 — Chỉ định kho nhận cho chứng từ (mỗi chứng từ chỉ một kho nhận).
+     * $scopeKho: null = Quản trị viên (mọi kho); 'K...' = Quản lý kho chỉ được chỉ định kho mình.
+     */
+    public static function designateKho(string $so, string $maKho, ?string $scopeKho = null): void
+    {
+        $kho = static::one("SELECT maKho, tenKho FROM Kho WHERE maKho = ? AND trangThai = 'Đang hoạt động'", [$maKho]);
+        if (!$kho) {
+            throw new \RuntimeException('Kho ' . $maKho . ' không tồn tại hoặc đã ngừng hoạt động.');
+        }
+        if ($scopeKho !== null && $scopeKho !== '' && $maKho !== $scopeKho) {
+            throw new \RuntimeException('Bạn chỉ được chỉ định kho mình phụ trách.');
+        }
+
+        static::transaction(function () use ($so, $maKho, $kho) {
+            if (strpos($so, 'PG') === 0) {
+                $row = static::one('SELECT maKhoNhan FROM PhieuGiaoNCC WHERE maPhieuGiao = ? FOR UPDATE', [$so]);
+                if (!$row) {
+                    throw new \RuntimeException('Không tìm thấy phiếu giao hàng ' . $so . '.');
+                }
+                if (!empty($row['maKhoNhan']) && (string)$row['maKhoNhan'] !== $maKho) {
+                    throw new \RuntimeException('Chứng từ đã được chỉ định cho kho ' . $row['maKhoNhan'] . '; không thể đổi sang kho khác.');
+                }
+                static::exec('UPDATE PhieuGiaoNCC SET maKhoNhan = ? WHERE maPhieuGiao = ?', [$maKho, $so]);
+                return;
+            }
+            if (strpos($so, 'YCNK') === 0) {
+                $row = static::one('SELECT maKhoNhan FROM PhieuYeuCauNhapKho WHERE maYeuCauNhap = ? FOR UPDATE', [$so]);
+                if (!$row) {
+                    throw new \RuntimeException('Không tìm thấy yêu cầu nhập kho ' . $so . '.');
+                }
+                if (!empty($row['maKhoNhan']) && (string)$row['maKhoNhan'] !== $maKho) {
+                    throw new \RuntimeException('Chứng từ đã được chỉ định cho kho ' . $row['maKhoNhan'] . '; không thể đổi sang kho khác.');
+                }
+                static::exec('UPDATE PhieuYeuCauNhapKho SET maKhoNhan = ? WHERE maYeuCauNhap = ?', [$maKho, $so]);
+                return;
+            }
+            throw new \RuntimeException('Chứng từ ' . $so . ' không hợp lệ để chỉ định kho nhận.');
+        });
+    }
+
+    /**
      * Ghi nhận tiếp nhận trong một giao dịch: tạo phiếu tiếp nhận, các lô hàng, cập nhật số lượng đã nhận và tình trạng chứng từ.
      * Nếu có lỗi thì không thay đổi gì (rollback).
      *
@@ -219,6 +281,13 @@ class TiepNhan extends Model
             $ct = self::chungTu($so);
             if (!$ct || !$ct['conHieuLuc'] || !$ct['dong']) {
                 throw new \RuntimeException('Không thể tiếp nhận hàng do không có chứng từ giao hàng hợp lệ');
+            }
+            // D-22: mỗi chứng từ chỉ thuộc một kho nhận và phải được chỉ định trước
+            if (empty($ct['maKhoNhan'])) {
+                throw new \RuntimeException('Chứng từ chưa được chỉ định kho nhận. Cần chỉ định kho nhận trước khi tiếp nhận.');
+            }
+            if ($maKho !== null && (string)$ct['maKhoNhan'] !== $maKho) {
+                throw new \RuntimeException('Chứng từ đã được chỉ định cho kho ' . $ct['maKhoNhan'] . ', không thuộc kho bạn phụ trách.');
             }
             if (!$chon) {
                 throw new \RuntimeException('Vui lòng chọn ít nhất một dòng hàng để tiếp nhận.');

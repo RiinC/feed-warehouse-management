@@ -34,12 +34,9 @@ class KetQuaKiemKe extends Model
             throw new \RuntimeException('Biên bản đang ở trạng thái "' . inventory_status_label($bb['trangThai']) . '" nên không thể ghi nhận kết quả.');
         }
 
-        // RBAC: Chỉ nhân viên phụ trách kiểm kê (hoặc admin/superadmin) mới được ghi nhận kết quả
-        $userRole = \Core\Auth::role();
-        if (!in_array($userRole, ['admin', 'superadmin'], true) && !empty($bb['maNhanVienTruongDoan'])) {
-            if ($bb['maNhanVienTruongDoan'] !== $maNhanVien) {
-                throw new \RuntimeException('Chỉ nhân viên được phân công phụ trách kiểm kê (' . ($bb['tenTruongDoan'] ?? $bb['maNhanVienTruongDoan']) . ') mới có quyền ghi nhận kết quả.');
-            }
+        // RBAC: chỉ nhân viên được phân công phụ trách mới được ghi nhận kết quả.
+        if (!empty($bb['maNhanVienTruongDoan']) && $bb['maNhanVienTruongDoan'] !== $maNhanVien) {
+            throw new \RuntimeException('Chỉ nhân viên được phân công phụ trách kiểm kê (' . ($bb['tenTruongDoan'] ?? $bb['maNhanVienTruongDoan']) . ') mới có quyền ghi nhận kết quả.');
         }
 
         return static::transaction(function () use ($in, $ma, $maNhanVien) {

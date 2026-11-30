@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Models\DanhMuc;
 use App\Models\HangHoa;
 use App\Models\PhamViKho;
 use App\Models\ThongBao;
@@ -76,6 +77,35 @@ class TiepNhanController extends Controller
         $this->redirect('tiep-nhan');
     }
 
+    /* ------------------------------ D-22: chỉ định kho nhận ------------------------------ */
+
+    /** POST tiep-nhan/chi-dinh-kho — chỉ định kho nhận cho chứng từ (mỗi chứng từ một kho). */
+    public function designate(): void
+    {
+        $so = $this->postString('soChungTu');
+        $maKho = $this->postString('maKho');
+
+        try {
+            TiepNhan::designateKho($so, $maKho, $this->assignmentScope());
+            $this->flash('success', 'Đã chỉ định kho ' . $maKho . ' nhận chứng từ ' . $so . '.');
+        } catch (\Throwable $ex) {
+            $this->flash('error', $ex instanceof \RuntimeException
+                ? $ex->getMessage()
+                : 'Không thể chỉ định kho nhận. Vui lòng thử lại.');
+        }
+        $this->redirect('tiep-nhan');
+    }
+
+    /** Phạm vi chỉ định kho: null = Quản trị viên; 'K...' = kho của Quản lý kho; '-1' = bị từ chối. */
+    private function assignmentScope(): ?string
+    {
+        if (current_role() === ROLE_ADMIN) {
+            return null;
+        }
+        $scope = (string)($this->kho() ?? '');
+        return $scope === '' ? '-1' : $scope;
+    }
+
     /* ------------------------------ Hiển thị ------------------------------ */
 
     private function showList(): void
@@ -90,13 +120,25 @@ class TiepNhanController extends Controller
             $invalid = 'Số chứng từ không hợp lệ. Vui lòng nhập lại.';
         } else {
             try {
-                $rows = TiepNhan::pending($q);
+                $rows = TiepNhan::pending($q, $this->kho());
             } catch (\Throwable $ex) {
                 $error = 'Không thể tải danh sách chứng từ chờ tiếp nhận.';
             }
         }
         $total = count($rows);
         $page = min($page, max(1, (int)ceil($total / $perPage)));
+
+        // D-22: danh mục kho được phép chỉ định (Quản trị viên: tất cả; Quản lý kho: kho mình)
+        $scopeKho = $this->kho();
+        $khoMap = DanhMuc::kho();   // [maKho => tenKho]
+        if ($scopeKho !== null) {
+            $khoMap = array_intersect_key($khoMap, [$scopeKho => true]);
+        }
+        $khoOptions = [];
+        foreach ($khoMap as $ma => $ten) {
+            $khoOptions[] = ['maKho' => (string)$ma, 'tenKho' => (string)$ten];
+        }
+
         $this->render('tiep-nhan/index', [
             'step'    => 'list',
             'q'       => $q,
@@ -107,6 +149,8 @@ class TiepNhanController extends Controller
             'error'   => $error,
             'invalid' => $invalid,
             'canReceive' => can('tiep-nhan', 'create'),
+            'canAssign'  => can('tiep-nhan', 'assign'),
+            'khoOptions' => $khoOptions,
         ], [
             'title'      => 'Tiếp nhận hàng vào kho',
             'subtitle'   => 'Chứng từ giao hàng đang chờ tiếp nhận (phiếu giao nhà cung cấp, yêu cầu nhập thành phẩm từ xưởng)' . $this->khoNote(),

@@ -19,14 +19,14 @@ class PhamViKho extends Model
     /** Vai trò bị giới hạn theo kho. */
     public static function limited(): bool
     {
-        return in_array(Auth::role(), [ROLE_MANAGER, ROLE_WAREHOUSE], true);
+        return in_array(Auth::role(), [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY], true);
     }
 
     /**
      * Mã kho được phép thao tác.
-     *  - null : không giới hạn theo kho (quản trị viên, ban giám đốc, QC)
+     *  - null : không giới hạn theo kho (quản trị viên, ban giám đốc)
      *  - ''   : vai trò bị giới hạn nhưng chưa được gán kho → không thấy dữ liệu kho nào
-     *  - 'K...': chỉ kho này
+     *  - 'K...': kho đang làm việc (Quản lý/Nhân viên kho: NhanVien.maKho; QC: bảng PhanCongKho + session)
      */
     public static function maKho(): ?string
     {
@@ -34,8 +34,13 @@ class PhamViKho extends Model
             return null;
         }
         if (self::$cache === false) {
-            $r = static::one('SELECT maKho FROM NhanVien WHERE maNhanVien = ?', [Auth::staffId()]);
-            self::$cache = (string)($r['maKho'] ?? '');
+            if (Auth::role() === ROLE_INVENTORY) {
+                // D-19: QC làm việc theo kho được phân công, có thể chọn kho trong phiên.
+                self::$cache = PhanCongKho::scopeForStaff(Auth::staffId());
+            } else {
+                $r = static::one('SELECT maKho FROM NhanVien WHERE maNhanVien = ?', [Auth::staffId()]);
+                self::$cache = (string)($r['maKho'] ?? '');
+            }
         }
         return self::$cache;
     }

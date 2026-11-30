@@ -10,7 +10,9 @@
  */
 
 use App\Controllers\AuthController;
+use App\Controllers\CaNhanController;
 use App\Controllers\DashboardController;
+use App\Controllers\ThongKeController;
 use App\Controllers\ThongBaoController;
 use App\Controllers\BaoCaoController;
 use App\Controllers\ChatLuongController;
@@ -50,6 +52,8 @@ $router->get('bao-cao', [BaoCaoController::class, 'landing'], 'bao-cao', 'view')
 $router->post('bao-cao/send', [BaoCaoController::class, 'send'], 'bao-cao', 'send');
 $router->get('bao-cao/history', [BaoCaoController::class, 'history'], 'bao-cao', 'history');
 $router->get('bao-cao/detail', [BaoCaoController::class, 'detail'], 'bao-cao', 'history');
+$router->get('thong-ke', [ThongKeController::class, 'index'], 'bao-cao', 'view');
+$router->get('bao-cao/han-su-dung', [ThongKeController::class, 'expiryFefo'], 'bao-cao', 'view');
 $router->post('bao-cao/read', [BaoCaoController::class, 'markRead'], 'bao-cao', 'read');
 $router->post('bao-cao/delete', [BaoCaoController::class, 'delete'], 'bao-cao', 'delete');
 
@@ -134,13 +138,34 @@ $router->get('nhap-kho/history', [NhapKhoController::class, 'history'], 'nhap-kh
 $router->get('nhap-kho/create', [NhapKhoController::class, 'create'], 'nhap-kho', 'create');
 $router->post('nhap-kho/create', [NhapKhoController::class, 'store'], 'nhap-kho', 'create');
 
+// ---- ca-nhan (mọi vai trò) ----
+$router->get('ca-nhan', [CaNhanController::class, 'index'], 'ca-nhan', 'view');
+$router->post('ca-nhan/cap-nhat', [CaNhanController::class, 'update'], 'ca-nhan', 'update');
+$router->post('ca-nhan/doi-mat-khau', [CaNhanController::class, 'changePassword'], 'ca-nhan', 'update');
+
 // ---- tai-khoan ----
 $router->get('tai-khoan', [TaiKhoanController::class, 'index'], 'tai-khoan', 'view');
+$router->get('tai-khoan/create', [TaiKhoanController::class, 'create'], 'tai-khoan', 'create');
+$router->post('tai-khoan/store', [TaiKhoanController::class, 'store'], 'tai-khoan', 'create');
+$router->get('tai-khoan/edit', [TaiKhoanController::class, 'edit'], 'tai-khoan', 'edit');
+$router->post('tai-khoan/update', [TaiKhoanController::class, 'update'], 'tai-khoan', 'edit');
+$router->post('tai-khoan/reset-password', [TaiKhoanController::class, 'resetPassword'], 'tai-khoan', 'edit');
+$router->post('tai-khoan/toggle-status', [TaiKhoanController::class, 'toggleStatus'], 'tai-khoan', 'lock');
+$router->get('tai-khoan/nhanvien', [TaiKhoanController::class, 'nhanvien'], 'tai-khoan', 'view');
+$router->post('tai-khoan/nhanvien/store', [TaiKhoanController::class, 'storeNhanVien'], 'tai-khoan', 'create');
+$router->get('tai-khoan/nhanvien/edit', [TaiKhoanController::class, 'editNhanVien'], 'tai-khoan', 'edit');
+$router->post('tai-khoan/nhanvien/update', [TaiKhoanController::class, 'updateNhanVien'], 'tai-khoan', 'edit');
+$router->get('tai-khoan/phanquyen', [TaiKhoanController::class, 'phanquyen'], 'tai-khoan', 'view');
+$router->get('tai-khoan/phancong', [TaiKhoanController::class, 'phancong'], 'tai-khoan', 'view');
+$router->post('tai-khoan/phancong/save', [TaiKhoanController::class, 'savePhanCong'], 'tai-khoan', 'assign');
+$router->post('tai-khoan/phancong/end', [TaiKhoanController::class, 'endPhanCong'], 'tai-khoan', 'assign');
+$router->post('tai-khoan/kho-lam-viec', [TaiKhoanController::class, 'chonKhoLamViec'], 'tai-khoan', 'working-kho');
 
 // ---- tiep-nhan ----
 $router->get('tiep-nhan', [TiepNhanController::class, 'index'], 'tiep-nhan', 'view');   // danh sách + màn hình tiếp nhận (?chung_tu=...)
 $router->post('tiep-nhan/xac-nhan', [TiepNhanController::class, 'confirm'], 'tiep-nhan', 'create');   // UC06 bước xác nhận
 $router->post('tiep-nhan/luu', [TiepNhanController::class, 'store'], 'tiep-nhan', 'create');          // UC06 ghi nhận
+$router->post('tiep-nhan/chi-dinh-kho', [TiepNhanController::class, 'designate'], 'tiep-nhan', 'assign'); // D-22 chỉ định kho nhận
 
 // ---- ton-kho ----
 $router->get('ton-kho', [TonKhoController::class, 'index'], 'ton-kho', 'view');
@@ -166,10 +191,14 @@ $router->post('xuat-kho/yeu-cau/update', [XuatKhoController::class, 'updateReque
 $router->get('xuat-kho/yeu-cau/detail', [XuatKhoController::class, 'detailRequest'], 'xuat-kho', 'view');
 $router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
 $router->post('xuat-kho/yeu-cau/approve/save', [XuatKhoController::class, 'saveApproval'], 'xuat-kho', 'approve');
+$router->get('xuat-kho/yeu-cau/approve-director', [XuatKhoController::class, 'approveDirectorRequest'], 'xuat-kho', 'approve-director');
+$router->post('xuat-kho/yeu-cau/approve-director/save', [XuatKhoController::class, 'saveDirectorApproval'], 'xuat-kho', 'approve-director');
 $router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
 $router->post('xuat-kho/fefo/accept', [XuatKhoController::class, 'acceptFefo'], 'xuat-kho', 'fefo');
 $router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
 $router->post('xuat-kho/phieu-xuat/store', [XuatKhoController::class, 'storeIssue'], 'xuat-kho', 'issue');
+$router->get('xuat-kho/phieu-xuat/approve', [XuatKhoController::class, 'approveIssue'], 'xuat-kho', 'issue-approve');
+$router->post('xuat-kho/phieu-xuat/approve/save', [XuatKhoController::class, 'saveIssueApproval'], 'xuat-kho', 'issue-approve');
 
 // =====================================================================================
 // CHỜ TRIỂN KHAI — các route thao tác/trang con (đã gỡ khỏi Sidebar, chưa đăng ký)

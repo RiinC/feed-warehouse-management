@@ -48,6 +48,9 @@ render_data_table([
         if ($status === \App\Models\PhieuYeuCauXuatKho::STATUS_PENDING && can('xuat-kho', 'approve')) {
             $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/yeu-cau/approve', ['id' => $id])) . '">Duyệt</a>';
         }
+        if ($status === \App\Models\PhieuYeuCauXuatKho::STATUS_PENDING && can('xuat-kho', 'approve-director')) {
+            $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/yeu-cau/approve-director', ['id' => $id])) . '">Duyệt (BGĐ)</a>';
+        }
         if (in_array($status, [\App\Models\PhieuYeuCauXuatKho::STATUS_PENDING, \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED], true)
             && can('xuat-kho', 'fefo')) {
             $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/fefo', ['id' => $id])) . '">FEFO</a>';

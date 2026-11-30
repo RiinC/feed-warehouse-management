@@ -55,11 +55,19 @@ class PhieuYeuCauXuatKho extends Model
         return ['kg' => 'kg', 'bao' => 'bao', 'thùng' => 'thùng'];
     }
 
-    /** Tìm kiếm có phân trang. Trả về [các dòng, tổng số]. */
-    public static function search(array $f, int $page, int $perPage): array
+    /**
+     * Tìm kiếm có phân trang. Trả về [các dòng, tổng số].
+     * $scopeKho: mã kho người dùng được phép truy cập (null = không giới hạn).
+     */
+    public static function search(array $f, int $page, int $perPage, ?string $scopeKho = null): array
     {
         $where  = ['1 = 1'];
         $params = [];
+
+        if ($scopeKho !== null && $scopeKho !== '') {
+            $where[] = 'y.maKho = ?';
+            $params[] = $scopeKho;
+        }
 
         $q = trim((string)($f['q'] ?? ''));
         if ($q !== '') {
@@ -118,9 +126,19 @@ class PhieuYeuCauXuatKho extends Model
         return [$rows, $total];
     }
 
-    /** Header + thông tin đơn hàng/kế hoạch/nhân viên. */
-    public static function find(string $id): ?array
+    /**
+     * Header + thông tin đơn hàng/kế hoạch/nhân viên.
+     * $scopeKho: chỉ trả về khi yêu cầu thuộc kho được phép (null = không giới hạn).
+     */
+    public static function find(string $id, ?string $scopeKho = null): ?array
     {
+        $params = [$id];
+        $scopeSql = '';
+        if ($scopeKho !== null && $scopeKho !== '') {
+            $scopeSql = ' AND y.maKho = ?';
+            $params[] = $scopeKho;
+        }
+
         return static::one(
             'SELECT y.*, n.hoTen AS tenNhanVienLap, n.maKho AS maKhoNhanVienLap,
                     n2.hoTen AS tenNhanVienDuyet,
@@ -133,8 +151,8 @@ class PhieuYeuCauXuatKho extends Model
              LEFT JOIN NhanVien n2 ON n2.maNhanVien = y.maNhanVienDuyet
              LEFT JOIN DonHang d ON d.maDonHang = y.maDonHang
              LEFT JOIN KeHoachSanXuat k ON k.maKeHoach = y.maKeHoach
-             WHERE y.maYeuCauXuat = ?',
-            [$id]
+             WHERE y.maYeuCauXuat = ?' . $scopeSql,
+            $params
         );
     }
 
@@ -165,11 +183,11 @@ class PhieuYeuCauXuatKho extends Model
             "SELECT h.maHangHoa, h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan,
                     h.heSoQuyDoi,
                     COALESCE((
-                        SELECT SUM(t.soLuongTon - t.soLuongDaGiu)
+                        SELECT SUM(t.soLuongTon - t.soLuongCachLy)
                         FROM TonKho t
                         JOIN LoHang l ON l.maLoHang = t.maLoHang
                         WHERE l.maHangHoa = h.maHangHoa
-                          AND (t.soLuongTon - t.soLuongDaGiu) > 0.000001
+                          AND (t.soLuongTon - t.soLuongCachLy) > 0.000001
                           AND l.ngayHetHan >= CURDATE()
                           AND l.trangThaiQC = 'Đã đạt chuẩn'
                           AND l.trangThaiVongDoi NOT IN ('Đang cách ly', 'Đã xuất hết', 'Đã thanh lý', 'Đã tiêu hủy')
@@ -349,11 +367,11 @@ class PhieuYeuCauXuatKho extends Model
             $product = static::one(
                 "SELECT h.maHangHoa, h.tenHangHoa, h.heSoQuyDoi, h.trangThai,
                         COALESCE((
-                            SELECT SUM(t.soLuongTon - t.soLuongDaGiu)
+                            SELECT SUM(t.soLuongTon - t.soLuongCachLy)
                             FROM TonKho t
                             JOIN LoHang l ON l.maLoHang = t.maLoHang
                             WHERE l.maHangHoa = h.maHangHoa
-                              AND (t.soLuongTon - t.soLuongDaGiu) > 0.000001
+                              AND (t.soLuongTon - t.soLuongCachLy) > 0.000001
                               AND l.ngayHetHan >= CURDATE()
                               AND l.trangThaiQC = 'Đã đạt chuẩn'
                               AND l.trangThaiVongDoi NOT IN ('Đang cách ly', 'Đã xuất hết', 'Đã thanh lý', 'Đã tiêu hủy')
@@ -427,11 +445,11 @@ class PhieuYeuCauXuatKho extends Model
 
         foreach ($requestedKg as $maHang => $qtyKg) {
             $rows = static::all(
-                'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu
+                'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy
                  FROM TonKho t
                  JOIN LoHang l ON l.maLoHang = t.maLoHang
                  WHERE l.maHangHoa = ?
-                   AND (t.soLuongTon - t.soLuongDaGiu) > 0.000001
+                   AND (t.soLuongTon - t.soLuongCachLy) > 0.000001
                    AND l.ngayHetHan >= CURDATE()
                    AND l.trangThaiQC = ?
                    AND l.trangThaiVongDoi NOT IN (?, ?, ?, ?)
@@ -440,7 +458,7 @@ class PhieuYeuCauXuatKho extends Model
             );
             $availableKg = 0.0;
             foreach ($rows as $row) {
-                $availableKg += (float)$row['soLuongTon'] - (float)$row['soLuongDaGiu'];
+                $availableKg += (float)$row['soLuongTon'] - (float)$row['soLuongCachLy'];
             }
             if ($qtyKg > round($availableKg, 6) + 0.000001) {
                 throw new \RuntimeException('Số lượng xuất không được vượt quá số lượng tồn kho khả dụng (' . xuat_kho_number($availableKg) . ' kg).');
@@ -451,17 +469,30 @@ class PhieuYeuCauXuatKho extends Model
     /** Tạo yêu cầu + chi tiết trong một transaction. Trả về mã yêu cầu. */
     public static function create(array $data, array $lines, string $staffId): string
     {
-        return static::transaction(function () use ($data, $lines, $staffId) {
+        // D-20/C-5: yêu cầu phải thuộc kho đang làm việc của người lập.
+        $kho = static::one(
+            "SELECT nv.maKho FROM NhanVien nv JOIN Kho k ON k.maKho = nv.maKho
+             WHERE nv.maNhanVien = ? AND nv.trangThai = 'Đang làm việc'
+               AND k.trangThai = 'Đang hoạt động'",
+            [$staffId]
+        );
+        $maKho = (string)($kho['maKho'] ?? '');
+        if ($maKho === '') {
+            throw new \RuntimeException('Tài khoản chưa được phân công kho đang hoạt động, không thể lập yêu cầu xuất kho.');
+        }
+
+        return static::transaction(function () use ($data, $lines, $staffId, $maKho) {
             self::checkAvailableInTransaction($lines);
             $id = self::nextCode();
 
             static::exec(
                 'INSERT INTO PhieuYeuCauXuatKho
-                    (maYeuCauXuat, loaiYeuCauXuat, maDonHang, maKeHoach, maNhanVienLap,
+                    (maYeuCauXuat, maKho, loaiYeuCauXuat, maDonHang, maKeHoach, maNhanVienLap,
                      trangThai, lyDoXuat)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)',
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
                 [
                     $id,
+                    $maKho,
                     $data['loaiYeuCauXuat'],
                     $data['maDonHang'],
                     $data['maKeHoach'],
@@ -491,6 +522,9 @@ class PhieuYeuCauXuatKho extends Model
             if (!$row) {
                 throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.');
             }
+            if (empty($row['maKho'])) {
+                throw new \RuntimeException('Yêu cầu chưa xác định kho, cần được xác nhận kho trước khi sửa.');
+            }
             if ($row['trangThai'] !== self::STATUS_PENDING) {
                 throw new \RuntimeException('Chỉ được sửa yêu cầu đang ở trạng thái Chờ duyệt.');
             }
@@ -519,16 +553,32 @@ class PhieuYeuCauXuatKho extends Model
         });
     }
 
-    /** Phê duyệt yêu cầu đang chờ duyệt. */
-    public static function approve(string $id, string $staffId): void
+    /**
+     * Phê duyệt yêu cầu đang chờ duyệt.
+     * $isDirector: người duyệt là Ban giám đốc (duyệt được mọi kho).
+     * Yêu cầu do Quản lý kho lập chỉ Ban giám đốc được duyệt.
+     */
+    public static function approve(string $id, string $staffId, ?string $scopeKho = null, bool $isDirector = false): void
     {
-        static::transaction(function () use ($id, $staffId) {
+        static::transaction(function () use ($id, $staffId, $scopeKho, $isDirector) {
             $row = self::findForUpdate($id);
             if (!$row) {
                 throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.');
             }
             if ($row['trangThai'] !== self::STATUS_PENDING) {
                 throw new \RuntimeException('Chỉ phê duyệt được yêu cầu đang chờ duyệt.');
+            }
+            if (empty($row['maKho'])) {
+                throw new \RuntimeException('Yêu cầu chưa xác định kho, không thể phê duyệt. Cần xác nhận kho trước.');
+            }
+            if ((string)$row['maNhanVienLap'] === $staffId) {
+                throw new \RuntimeException('Bạn không được tự duyệt yêu cầu do chính mình lập.');
+            }
+            if (!$isDirector && self::creatorIsManager((string)$row['maNhanVienLap'])) {
+                throw new \RuntimeException('Yêu cầu do Quản lý kho lập phải do Ban giám đốc phê duyệt.');
+            }
+            if (!$isDirector && $scopeKho !== null && $scopeKho !== '' && (string)$row['maKho'] !== $scopeKho) {
+                throw new \RuntimeException('Yêu cầu không thuộc kho bạn phụ trách.');
             }
 
             static::exec(
@@ -540,21 +590,36 @@ class PhieuYeuCauXuatKho extends Model
         });
     }
 
-    /** Từ chối yêu cầu đang chờ duyệt, bắt buộc có lý do. */
-    public static function reject(string $id, string $staffId, string $reason): void
+    /**
+     * Từ chối yêu cầu đang chờ duyệt, bắt buộc có lý do.
+     * $isDirector: người xử lý là Ban giám đốc (mọi kho).
+     */
+    public static function reject(string $id, string $staffId, string $reason, ?string $scopeKho = null, bool $isDirector = false): void
     {
         $reason = trim($reason);
         if ($reason === '') {
             throw new \RuntimeException('Vui lòng nhập lý do từ chối.');
         }
 
-        static::transaction(function () use ($id, $staffId, $reason) {
+        static::transaction(function () use ($id, $staffId, $reason, $scopeKho, $isDirector) {
             $row = self::findForUpdate($id);
             if (!$row) {
                 throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.');
             }
             if ($row['trangThai'] !== self::STATUS_PENDING) {
                 throw new \RuntimeException('Chỉ từ chối được yêu cầu đang chờ duyệt.');
+            }
+            if (empty($row['maKho'])) {
+                throw new \RuntimeException('Yêu cầu chưa xác định kho, không thể xử lý. Cần xác nhận kho trước.');
+            }
+            if ((string)$row['maNhanVienLap'] === $staffId) {
+                throw new \RuntimeException('Bạn không được tự xử lý yêu cầu do chính mình lập.');
+            }
+            if (!$isDirector && self::creatorIsManager((string)$row['maNhanVienLap'])) {
+                throw new \RuntimeException('Yêu cầu do Quản lý kho lập phải do Ban giám đốc xử lý.');
+            }
+            if (!$isDirector && $scopeKho !== null && $scopeKho !== '' && (string)$row['maKho'] !== $scopeKho) {
+                throw new \RuntimeException('Yêu cầu không thuộc kho bạn phụ trách.');
             }
 
             static::exec(
@@ -564,6 +629,25 @@ class PhieuYeuCauXuatKho extends Model
                 [self::STATUS_REJECTED, $staffId, $reason, $id]
             );
         });
+    }
+
+    /** Người lập yêu cầu có phải Quản lý kho? (dùng để xác định cấp duyệt). */
+    private static function creatorIsManager(string $staffId): bool
+    {
+        $row = static::one('SELECT vaiTro FROM NhanVien WHERE maNhanVien = ?', [$staffId]);
+        return (string)($row['vaiTro'] ?? '') === 'Quản lý kho';
+    }
+
+    /** Yêu cầu có do Quản lý kho lập? (dùng cho quy tắc cấp duyệt). */
+    public static function isCreatedByManager(string $id): bool
+    {
+        $row = static::one(
+            'SELECT n.vaiTro FROM PhieuYeuCauXuatKho y
+             JOIN NhanVien n ON n.maNhanVien = y.maNhanVienLap
+             WHERE y.maYeuCauXuat = ?',
+            [$id]
+        );
+        return (string)($row['vaiTro'] ?? '') === 'Quản lý kho';
     }
 
     /** Yêu cầu đã có phiếu xuất chưa? */

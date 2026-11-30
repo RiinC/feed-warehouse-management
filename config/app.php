@@ -10,7 +10,8 @@ return [
     'base_url'     => '',            // để trống = tự nhận theo vị trí public/index.php (VD /feedware/public)
     'url_rewrite'  => true,          // true: URL đẹp /hang-hoa/create (cần .htaccess/rewrite). false: index.php?r=hang-hoa/create
     'session_name' => 'fw_session',
-    'debug'        => true,          // true: hiện lỗi PHP khi phát triển; false khi chạy thật
+    // false = an lỗi khi chạy thật (mặc định). Bật khi phát triển: set FW_DEBUG=1 trong môi trường.
+    'debug'        => filter_var(getenv('FW_DEBUG') ?: '0', FILTER_VALIDATE_BOOLEAN),
     'per_page'     => 10,            // số dòng mỗi trang cho danh sách
     'expiry_warning_days' => 30,     // ngưỡng cảnh báo lô sắp hết hạn (UC28/UC30)
 ];

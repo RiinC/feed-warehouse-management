@@ -14,7 +14,7 @@ final class LuuTruBaoCao extends Model
     {
         $nv = static::one("SELECT maNhanVien, hoTen, vaiTro, maKho FROM NhanVien
             WHERE maNhanVien = ? AND trangThai = 'Đang làm việc'
-            AND vaiTro IN ('Quản lý kho', 'Ban giám đốc')", [$ma]);
+            AND vaiTro IN ('Quản lý kho', 'Ban giám đốc', 'Quản trị viên')", [$ma]);
         if (!$nv || ($nv['vaiTro'] === 'Quản lý kho' && empty($nv['maKho']))) {
             throw new DomainException('Bạn không có quyền truy cập báo cáo đã gửi.');
         }
@@ -174,7 +174,10 @@ final class LuuTruBaoCao extends Model
 
     private static function duocXem(array $nv, array $bc): bool
     {
-        return $nv['vaiTro'] === 'Ban giám đốc' || $nv['maKho'] === $bc['maKho'];
+        // Q-C7: quản trị viên được xem báo cáo (chỉ đọc).
+        return $nv['vaiTro'] === 'Ban giám đốc'
+            || $nv['vaiTro'] === 'Quản trị viên'
+            || $nv['maKho'] === $bc['maKho'];
     }
 
     private static function trangThai(array $nv, array $bc): string

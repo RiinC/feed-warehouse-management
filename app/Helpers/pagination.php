@@ -29,14 +29,36 @@ function pagination_items(int $current, int $total): array
     return [1, '...', $current - 1, $current, $current + 1, '...', $total];
 }
 
+/**
+ * Dòng tổng kết kết quả: "Hiển thị x–y trong tổng số N bản ghi" / "Không có bản ghi phù hợp".
+ * $emptyMessage: thông điệp thay thế khi không có dòng nào (VD: chưa được phân công kho).
+ */
+function render_result_summary(int $page, int $perPage, int $total, string $emptyMessage = ''): void
+{
+    if ($total <= 0) {
+        $text = $emptyMessage !== '' ? $emptyMessage : 'Không có bản ghi phù hợp';
+    } else {
+        $page = max(1, $page);
+        $from = (($page - 1) * $perPage) + 1;
+        $to   = min($total, $page * $perPage);
+        $text = 'Hiển thị ' . fmt_number($from) . '–' . fmt_number($to)
+              . ' trong tổng số ' . fmt_number($total) . ' bản ghi';
+    }
+    echo '<div class="result-summary text-muted">' . e($text) . '</div>';
+}
+
 function render_pagination(int $page, int $total, int $perPage = 0, string $baseUrl = ''): void
 {
     $perPage = $perPage > 0 ? $perPage : (int)config('per_page', 10);
     $pages = (int)ceil($total / $perPage);
+    $page = max(1, min($page, max(1, $pages)));
+
+    // Dòng tổng kết kết quả (hiển thị cả khi chỉ có 1 trang)
+    render_result_summary($page, $perPage, $total);
+
     if ($pages <= 1) {
         return;
     }
-    $page = max(1, min($page, $pages));
     $params = $_GET;
     $link = function (int $p) use ($params, $baseUrl): string {
         $params['page'] = $p;

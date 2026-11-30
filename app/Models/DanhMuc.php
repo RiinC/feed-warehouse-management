@@ -10,6 +10,28 @@ use Core\Model;
  */
 final class DanhMuc extends Model
 {
+    /** Danh sách khu vực đang hoạt động của một kho (dùng khi lập biên bản kiểm kê). */
+    public static function khuVucHoatDongTheoKho(string $maKho): array
+    {
+        return static::all(
+            "SELECT maKhuVuc, tenKhuVuc FROM KhuVuc WHERE maKho = ? AND trangThai IN ('Hoạt động', 'Đang hoạt động') ORDER BY tenKhuVuc",
+            [$maKho]
+        );
+    }
+
+    /** Danh sách vị trí kèm khu vực của một kho. */
+    public static function viTriTheoKho(string $maKho): array
+    {
+        return static::all(
+            "SELECT vt.maViTri, vt.tenViTri, vt.maKhuVuc, kv.tenKhuVuc
+             FROM ViTriLuuTru vt
+             JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+             WHERE kv.maKho = ?
+             ORDER BY kv.tenKhuVuc, vt.tenViTri",
+            [$maKho]
+        );
+    }
+
     /** [maKho => tenKho] các kho đang hoạt động. */
     public static function kho(): array
     {
@@ -17,10 +39,15 @@ final class DanhMuc extends Model
         return array_column($rows, 'tenKho', 'maKho');
     }
 
-    /** [maKho => tenKho] các kho phục vụ kiểm kê (chỉ các kho sản xuất/lưu trữ nội bộ, loại trừ Trung tâm phân phối). */
+    /** [maKho => tenKho] các kho phục vụ kiểm kê (mọi kho đang hoạt động trừ kho hàng lỗi).
+     *  Theo Q6/Q17: K05 Trung tâm phân phối VẪN phải được kiểm kê. */
     public static function khoKiemKe(): array
     {
-        $rows = static::all("SELECT maKho, tenKho FROM Kho WHERE trangThai IN ('Hoạt động', 'Đang hoạt động') AND loaiKho != 'TongHop' AND tenKho NOT LIKE '%phân phối%' AND maKho != 'K050001' ORDER BY maKho");
+        $rows = static::all(
+            "SELECT maKho, tenKho FROM Kho
+             WHERE trangThai IN ('Hoạt động', 'Đang hoạt động') AND loaiKho <> 'Hàng lỗi'
+             ORDER BY maKho"
+        );
         return array_column($rows, 'tenKho', 'maKho');
     }
 

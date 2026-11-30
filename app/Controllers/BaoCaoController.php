@@ -4,6 +4,7 @@ namespace App\Controllers;
 use App\Models\BaoCao;
 use App\Models\LuuTruBaoCao;
 use Core\Auth;
+use Core\Request;
 use DomainException;
 use Throwable;
 
@@ -39,7 +40,7 @@ class BaoCaoController extends Controller
             return null;
         }
         // Kiểm tra quyền inventory riêng của UC30, kể cả khi truy cập từ route chính.
-        if (!in_array(Auth::role(), ['director', 'manager'], true)
+        if (!in_array(Auth::role(), ['director', 'manager', 'admin'], true)
             || !can('bao-cao', 'inventory')) {
             $this->flash('error', 'Bạn không có quyền xem báo cáo tồn kho.');
             $this->redirect('dashboard');
@@ -368,7 +369,8 @@ class BaoCaoController extends Controller
             $coCanhBao = $baoCao['coCanhBao'];
             $laQuanLyKho = Auth::role() === 'manager';
             $canDanhDau = !$laQuanLyKho && can('bao-cao','read') && $chiTiet['trangThai'] === 'Chưa xem';
-            $this->render('bao-cao/detail', compact('chiTiet','baoCao','danhSach','tongCong','canhBao','coCanhBao','laQuanLyKho','canDanhDau'), [
+            $readAttempt = (string)Request::get('readAttempt', '') === '1';
+            $this->render('bao-cao/detail', compact('chiTiet','baoCao','danhSach','tongCong','canhBao','coCanhBao','laQuanLyKho','canDanhDau','readAttempt'), [
                 'title'=>'Chi tiết báo cáo tồn kho', 'module'=>'bao-cao',
                 'breadcrumb'=>[['Báo cáo','bao-cao'],['Lịch sử báo cáo','bao-cao/history'],['Chi tiết',null]]
             ]);

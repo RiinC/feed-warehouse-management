@@ -135,7 +135,7 @@ class ChatLuong extends Model
             $loHang = static::one("SELECT lh.maLoHang, lh.trangThaiQC, hh.loaiHangHoa
                 FROM LoHang lh INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
                 WHERE lh.maLoHang = ? FOR UPDATE", [$maLoHang]);
-            if (!$loHang || $loHang['trangThaiQC'] !== 'Chờ kiểm tra' || !in_array($loHang['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm'], true))
+            if (!$loHang || $loHang['trangThaiQC'] !== 'Chờ kiểm tra' || !in_array($loHang['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia'], true))
                 throw new DomainException('Lô hàng không còn ở trạng thái chờ kiểm tra chất lượng.');
             $danhSachBienBan = static::all("SELECT * FROM BienBanKiemDinhChatLuong
                 WHERE maLoHang = ? AND trangThai = 'Chờ duyệt' ORDER BY maBienBan ASC FOR UPDATE", [$maLoHang]);
@@ -343,17 +343,17 @@ class ChatLuong extends Model
                 FROM LoHang lh INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa WHERE lh.maLoHang = ? FOR UPDATE", [$maLoHang]);
             if ($loHang === null) throw new DomainException('Lô hàng không còn tồn tại trong hệ thống.');
             if ($loHang['trangThaiQC'] !== 'Chờ kiểm tra') throw new DomainException('Lô hàng không còn ở trạng thái chờ xác nhận.');
-            if (!in_array($loHang['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm'], true))
+            if (!in_array($loHang['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia'], true))
                 throw new DomainException('Loại hàng hóa không thuộc phạm vi xác nhận chất lượng.');
             $nhanVien = static::one('SELECT maNhanVien, hoTen, vaiTro, trangThai, maKho FROM NhanVien WHERE maNhanVien = ? FOR UPDATE', [$maNhanVienDuyet]);
             if ($nhanVien === null || $nhanVien['trangThai'] !== 'Đang làm việc')
                 throw new DomainException('Không xác định được nhân viên có quyền xác nhận.');
-            if (!in_array($nhanVien['vaiTro'], ['Quản lý kho', 'Quản trị viên'], true))
+            if (!in_array($nhanVien['vaiTro'], ['Quản lý kho'], true))
                 throw new DomainException('Bạn không có quyền xác nhận kết quả kiểm tra chất lượng.');
             if ($nhanVien['vaiTro'] === 'Quản lý kho') {
                 $kho = static::one('SELECT maKho, tenKho, loaiKho FROM Kho WHERE maKho = ? FOR UPDATE', [$nhanVien['maKho']]);
                 if ($kho === null) throw new DomainException('Không xác định được kho bạn đang phụ trách.');
-                if ($kho['loaiKho'] !== $loHang['loaiHangHoa'] && $kho['loaiKho'] !== 'Tổng hợp')
+                if (!in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$loHang['loaiHangHoa']), true))
                     throw new DomainException('Lô hàng không thuộc phạm vi kho bạn quản lý.');
             }
             $bienBan = static::one('SELECT * FROM BienBanKiemDinhChatLuong WHERE maBienBan = ? AND maLoHang = ? FOR UPDATE', [$maBienBan, $maLoHang]);

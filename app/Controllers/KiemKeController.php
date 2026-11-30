@@ -9,6 +9,7 @@ use App\Models\MaChungTu;
 use App\Models\PhieuDieuChinhTonKho;
 use App\Models\PhuongAnXuLy;
 use App\Models\ThongBao;
+use App\Models\TonKho;
 use Core\Auth;
 use Core\Request;
 
@@ -100,38 +101,15 @@ class KiemKeController extends Controller
         $scopeLots = [];
 
         if ($reqKho !== '') {
-            $areasList = \Core\Database::all(
-                "SELECT maKhuVuc, tenKhuVuc FROM KhuVuc WHERE maKho = ? AND trangThai IN ('Hoạt động', 'Đang hoạt động') ORDER BY tenKhuVuc",
-                [$reqKho]
-            );
+            $areasList = DanhMuc::khuVucHoatDongTheoKho($reqKho);
             foreach ($areasList as $ar) {
                 $areas[$ar['maKhuVuc']] = $ar['tenKhuVuc'];
             }
 
-            $locations = \Core\Database::all(
-                "SELECT vt.maViTri, vt.tenViTri, vt.maKhuVuc, kv.tenKhuVuc
-                 FROM ViTriLuuTru vt
-                 JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
-                 WHERE kv.maKho = ?
-                 ORDER BY kv.tenKhuVuc, vt.tenViTri",
-                [$reqKho]
-            );
+            $locations = DanhMuc::viTriTheoKho($reqKho);
 
             // Truy vấn các lô hàng đang tồn kho thực tế trong kho đã chọn
-            $scopeLots = \Core\Database::all(
-                "SELECT tk.maTonKho, tk.soLuongTon, tk.maViTri,
-                        lh.maLoHang, lh.ngayHetHan, lh.ngaySanXuat,
-                        hh.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan, hh.loaiHangHoa,
-                        vt.tenViTri, kv.maKhuVuc, kv.tenKhuVuc
-                 FROM TonKho tk
-                 JOIN ViTriLuuTru vt ON vt.maViTri = tk.maViTri
-                 JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
-                 JOIN LoHang lh ON lh.maLoHang = tk.maLoHang
-                 JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
-                 WHERE kv.maKho = ? AND tk.soLuongTon > 0
-                 ORDER BY hh.tenHangHoa, lh.maLoHang",
-                [$reqKho]
-            );
+            $scopeLots = TonKho::lotsTrongKho($reqKho);
         }
 
         // Tên hiển thị kho và loại
@@ -238,6 +216,12 @@ class KiemKeController extends Controller
 
         $ma = (string)Request::get('ma');
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -266,20 +250,7 @@ class KiemKeController extends Controller
         }
 
         // Lấy danh sách lô hàng thực tế trong kho để xem trước phạm vi
-        $scopeLots = \Core\Database::all(
-            "SELECT tk.maTonKho, tk.soLuongTon, tk.maViTri,
-                    lh.maLoHang, lh.ngayHetHan, lh.ngaySanXuat,
-                    hh.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan, hh.loaiHangHoa,
-                    vt.tenViTri, kv.maKhuVuc, kv.tenKhuVuc
-             FROM TonKho tk
-             JOIN ViTriLuuTru vt ON vt.maViTri = tk.maViTri
-             JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
-             JOIN LoHang lh ON lh.maLoHang = tk.maLoHang
-             JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
-             WHERE kv.maKho = ? AND tk.soLuongTon > 0
-             ORDER BY hh.tenHangHoa, lh.maLoHang",
-            [$bb['maKho']]
-        );
+        $scopeLots = TonKho::lotsTrongKho($bb['maKho']);
 
         // Tiêu đề tab danh mục
         $tabTitle = 'Hàng hóa';
@@ -326,6 +297,12 @@ class KiemKeController extends Controller
             $maNhanVienMoi = trim((string)Request::post('maNhanVienTruongDoan'));
             if ($maNhanVienMoi !== '' && $maNhanVienMoi !== $maTruongDoanCu) {
                 $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
                 ThongBao::notifyUser(
                     $maNhanVienMoi,
                     'Phân công kiểm kê ' . ($bb['tenKho'] ?? 'Kho'),
@@ -356,6 +333,12 @@ class KiemKeController extends Controller
         }
 
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -391,6 +374,12 @@ class KiemKeController extends Controller
         }
 
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -417,6 +406,12 @@ class KiemKeController extends Controller
         }
 
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -536,6 +531,12 @@ class KiemKeController extends Controller
     {
         $ma = (string)Request::get('ma');
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -601,6 +602,12 @@ class KiemKeController extends Controller
     {
         $ma = (string)Request::get('ma');
         $bb = BienBanKiemKe::find($ma);
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         if (!$bb) {
             $this->flash('error', 'Không tìm thấy biên bản kiểm kê ' . $ma . '.');
             redirect('kiem-ke');
@@ -625,6 +632,12 @@ class KiemKeController extends Controller
     public function propose(): void
     {
         $ma = (string)Request::post('ma');
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         try {
             $maPhuongAn = PhuongAnXuLy::propose($_POST, Auth::staffId());
             $this->flash('success', 'Đã tạo phương án ' . $maPhuongAn . ' (chờ phê duyệt).');
@@ -638,6 +651,12 @@ class KiemKeController extends Controller
     public function approveProposal(): void
     {
         $ma = (string)Request::post('ma');
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         try {
             PhuongAnXuLy::approve((string)Request::post('maPhuongAn'), Auth::staffId(), (string)Request::post('yKien'));
             $this->flash('success', 'Đã phê duyệt phương án. Có thể thi hành để cập nhật tồn kho.');
@@ -651,6 +670,12 @@ class KiemKeController extends Controller
     public function rejectProposal(): void
     {
         $ma = (string)Request::post('ma');
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         try {
             PhuongAnXuLy::reject((string)Request::post('maPhuongAn'), Auth::staffId(), (string)Request::post('lyDo'));
             $this->flash('success', 'Đã từ chối phương án.');
@@ -664,6 +689,12 @@ class KiemKeController extends Controller
     public function executeProposal(): void
     {
         $ma = (string)Request::post('ma');
+        $userKho = $this->warehouseScope();
+        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
+            redirect('kiem-ke');
+            return;
+        }
         try {
             $maPhieu = PhieuDieuChinhTonKho::post((string)Request::post('maPhuongAn'), Auth::staffId());
             if ($maPhieu === null) {

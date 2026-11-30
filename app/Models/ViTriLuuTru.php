@@ -23,13 +23,16 @@ class ViTriLuuTru extends Model
     /** @return array{ton:float,giu:float,phanBo:float,daDung:float} */
     public static function quantities(string $maViTri): array
     {
-        $t = static::one("SELECT IFNULL(SUM(soLuongTon), 0) AS ton, IFNULL(SUM(soLuongDaGiu), 0) AS giu
+        $t = static::one("SELECT IFNULL(SUM(soLuongTon), 0) AS ton, IFNULL(SUM(soLuongDaGiu), 0) AS giu,
+                                 IFNULL(SUM(soLuongCachLy), 0) AS cachLy
             FROM TonKho WHERE maViTri = ?", [$maViTri]);
         $l = static::one("SELECT IFNULL(SUM(soLuongPhanBo), 0) AS pb FROM LuuKho WHERE maViTri = ?", [$maViTri]);
         $ton = (float)($t['ton'] ?? 0);
         $giu = (float)($t['giu'] ?? 0);
         $pb = (float)($l['pb'] ?? 0);
-        return ['ton' => $ton, 'giu' => $giu, 'phanBo' => $pb, 'daDung' => $ton + $pb];
+        // F-02: diện tích đã dùng tính theo TỒN THỰC TẾ tại vị trí (TonKho).
+        // LuuKho chỉ là sổ phân bổ lịch sử — cộng cả hai sẽ tính kép sau khi gán vị trí chuyển tồn.
+        return ['ton' => $ton, 'giu' => $giu, 'phanBo' => $pb, 'daDung' => $ton];
     }
 
     /** @return array{0:string,1:array} */
@@ -302,7 +305,7 @@ class ViTriLuuTru extends Model
     /** Các lô đang có tồn thực tế tại vị trí. */
     public static function lotsAtPosition(string $maViTri): array
     {
-        return static::all("SELECT t.maLoHang, t.soLuongTon, t.soLuongDaGiu, t.ngayCapNhatCuoi,
+        return static::all("SELECT t.maLoHang, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy, t.ngayCapNhatCuoi,
                 l.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan, l.ngayHetHan, l.trangThaiQC
             FROM TonKho t
             JOIN LoHang l ON l.maLoHang = t.maLoHang

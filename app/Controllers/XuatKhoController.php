@@ -1,6 +1,7 @@
 <?php
 namespace App\Controllers;
 
+use App\Models\NhanVien;
 use App\Models\PhieuXuatKho;
 use App\Models\PhieuYeuCauXuatKho;
 use App\Models\ThongBao;
@@ -36,7 +37,7 @@ class XuatKhoController extends Controller
         $page = max(1, Request::int('page', 1));
         $per  = max(1, (int)config('per_page', 10));
 
-        [$rows, $total] = PhieuYeuCauXuatKho::search($filters, $page, $per);
+        [$rows, $total] = PhieuYeuCauXuatKho::search($filters, $page, $per, $this->requestScope());
 
         $actions = can('xuat-kho', 'request')
             ? '<a class="btn btn-primary" href="' . e(route('xuat-kho/yeu-cau/create')) . '">'
@@ -107,14 +108,7 @@ class XuatKhoController extends Controller
         }
 
         $this->notifySafely(function () use ($id) {
-            ThongBao::notifyRole(
-                ROLE_MANAGER,
-                'Yêu cầu xuất kho chờ phê duyệt',
-                'Yêu cầu ' . $id . ' vừa được lập và đang chờ phê duyệt.',
-                'xuat-kho/yeu-cau/approve?id=' . rawurlencode($id),
-                'warning',
-                Auth::staffId()
-            );
+            $this->notifyApproversOfRequest($id);
         });
 
         $this->flash('success', 'Đã lập yêu cầu xuất kho ' . $id . '.');
@@ -214,23 +208,40 @@ class XuatKhoController extends Controller
         ));
     }
 
-    /** UC21 — Trang xem/phê duyệt; không có id thì hiện danh sách chờ duyệt. */
+    /** UC21 — Trang xem/phê duyệt của Quản lý kho; không có id thì hiện danh sách chờ duyệt. */
     public function approveRequest(): void
+    {
+        $this->renderApprovalPage(false);
+    }
+
+    /** UC21 — Trang phê duyệt dành cho Ban giám đốc (duyệt mọi kho). */
+    public function approveDirectorRequest(): void
+    {
+        if (current_role() !== ROLE_DIRECTOR) {
+            $this->forbidden('Chỉ Ban giám đốc được dùng chức năng phê duyệt này.');
+            return;
+        }
+        $this->renderApprovalPage(true);
+    }
+
+    private function renderApprovalPage(bool $isDirector): void
     {
         $id = $this->getString('id');
         if ($id === '') {
             $pending = PhieuYeuCauXuatKho::search(
                 ['trangThai' => PhieuYeuCauXuatKho::STATUS_PENDING],
                 1,
-                50
+                50,
+                $this->approvalScope($isDirector)
             )[0];
             $this->render('xuat-kho/yeu-cau/approve', [
                 'request' => null,
                 'details' => [],
                 'pending' => $pending,
                 'error'   => '',
+                'isDirector' => $isDirector,
             ], $this->pageConfig(
-                'Phê duyệt yêu cầu xuất kho',
+                $isDirector ? 'Phê duyệt yêu cầu xuất kho (Ban giám đốc)' : 'Phê duyệt yêu cầu xuất kho',
                 [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Phê duyệt yêu cầu xuất kho', null]]
             ));
             return;
@@ -246,6 +257,12 @@ class XuatKhoController extends Controller
             return;
         }
 
+        if (!$isDirector && PhieuYeuCauXuatKho::isCreatedByManager($id)) {
+            $this->flash('warning', 'Yêu cầu do Quản lý kho lập phải do Ban giám đốc phê duyệt.');
+            $this->redirect('xuat-kho/yeu-cau');
+            return;
+        }
+
         $details = PhieuYeuCauXuatKho::details($id);
 
         $this->render('xuat-kho/yeu-cau/approve', [
@@ -253,14 +270,30 @@ class XuatKhoController extends Controller
             'details' => $details,
             'pending' => [],
             'error'   => '',
+            'isDirector' => $isDirector,
         ], $this->pageConfig(
-            'Phê duyệt yêu cầu xuất kho',
+            $isDirector ? 'Phê duyệt yêu cầu xuất kho (Ban giám đốc)' : 'Phê duyệt yêu cầu xuất kho',
             [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Phê duyệt yêu cầu xuất kho', null]]
         ));
     }
 
-    /** UC21 — Lưu duyệt/từ chối. */
+    /** UC21 — Lưu duyệt/từ chối (Quản lý kho). */
     public function saveApproval(): void
+    {
+        $this->saveApprovalDecision(false);
+    }
+
+    /** UC21 — Lưu duyệt/từ chối (Ban giám đốc). */
+    public function saveDirectorApproval(): void
+    {
+        if (current_role() !== ROLE_DIRECTOR) {
+            $this->forbidden('Chỉ Ban giám đốc được dùng chức năng phê duyệt này.');
+            return;
+        }
+        $this->saveApprovalDecision(true);
+    }
+
+    private function saveApprovalDecision(bool $isDirector): void
     {
         $id     = $this->postString('maYeuCauXuat');
         $action = $this->postString('action');
@@ -271,9 +304,13 @@ class XuatKhoController extends Controller
             return;
         }
 
+        $approvalUrl = $isDirector
+            ? 'xuat-kho/yeu-cau/approve-director?id=' . rawurlencode($id)
+            : 'xuat-kho/yeu-cau/approve?id=' . rawurlencode($id);
+
         try {
             if ($action === 'approve') {
-                PhieuYeuCauXuatKho::approve($id, Auth::staffId());
+                PhieuYeuCauXuatKho::approve($id, Auth::staffId(), $this->approvalScope($isDirector), $isDirector);
                 $this->notifySafely(function () use ($request, $id) {
                     ThongBao::notifyUser(
                         $request['maNhanVienLap'],
@@ -285,7 +322,7 @@ class XuatKhoController extends Controller
                 });
                 $this->flash('success', 'Đã phê duyệt yêu cầu xuất kho ' . $id . '.');
             } elseif ($action === 'reject') {
-                PhieuYeuCauXuatKho::reject($id, Auth::staffId(), $reason);
+                PhieuYeuCauXuatKho::reject($id, Auth::staffId(), $reason, $this->approvalScope($isDirector), $isDirector);
                 $this->notifySafely(function () use ($request, $id, $reason) {
                     ThongBao::notifyUser(
                         $request['maNhanVienLap'],
@@ -298,14 +335,14 @@ class XuatKhoController extends Controller
                 $this->flash('success', 'Đã từ chối yêu cầu xuất kho ' . $id . '.');
             } else {
                 $this->flash('error', 'Thao tác phê duyệt không hợp lệ.');
-                $this->redirect('xuat-kho/yeu-cau/approve?id=' . rawurlencode($id));
+                $this->redirect($approvalUrl);
                 return;
             }
         } catch (\Throwable $ex) {
             $this->flash('error', $ex instanceof \RuntimeException
                 ? $ex->getMessage()
                 : 'Không thể cập nhật trạng thái yêu cầu. Vui lòng thử lại.');
-            $this->redirect('xuat-kho/yeu-cau/approve?id=' . rawurlencode($id));
+            $this->redirect($approvalUrl);
             return;
         }
 
@@ -320,7 +357,8 @@ class XuatKhoController extends Controller
             $approved = PhieuYeuCauXuatKho::search(
                 ['trangThai' => PhieuYeuCauXuatKho::STATUS_APPROVED],
                 1,
-                50
+                50,
+                $this->requestScope()
             )[0];
             $this->render('xuat-kho/fefo', [
                 'request' => null,
@@ -419,7 +457,8 @@ class XuatKhoController extends Controller
             $approved = PhieuYeuCauXuatKho::search(
                 ['trangThai' => PhieuYeuCauXuatKho::STATUS_APPROVED],
                 1,
-                50
+                50,
+                $this->requestScope()
             )[0];
             $this->render('xuat-kho/phieu-xuat', [
                 'request'   => null,
@@ -510,10 +549,29 @@ class XuatKhoController extends Controller
         $acceptedLines = $this->acceptedProposalLines($proposal, $accepted);
 
         $error = '';
+        $isManager = current_role() === ROLE_MANAGER;
         try {
             $allocations = PhieuXuatKho::normalizeSubmitted($proposal, $rawAlloc);
             if (PhieuXuatKho::differsFromProposal($proposal, $allocations) && $reason === '') {
                 throw new \RuntimeException('Bạn đã chọn khác đề xuất FEFO; vui lòng ghi lý do.');
+            }
+            if ($isManager) {
+                // Batch 3F: Quản lý kho lập phiếu -> chờ Ban giám đốc duyệt, chưa trừ tồn.
+                $maPhieuXuat = PhieuXuatKho::issueDraft($id, $rawAlloc, Auth::staffId(), $reason, $note);
+                $this->notifySafely(function () use ($maPhieuXuat) {
+                    foreach (NhanVien::activeIdsByRoles(ROLE_DIRECTOR, Auth::staffId()) as $sid) {
+                        ThongBao::notifyUser(
+                            $sid,
+                            'Phiếu xuất kho chờ phê duyệt',
+                            'Phiếu xuất ' . $maPhieuXuat . ' do Quản lý kho lập, đang chờ Ban giám đốc phê duyệt.',
+                            'xuat-kho/phieu-xuat/approve?id=' . rawurlencode($maPhieuXuat),
+                            'warning'
+                        );
+                    }
+                });
+                $this->flash('success', 'Đã lập phiếu xuất ' . $maPhieuXuat . ' và gửi Ban giám đốc phê duyệt. Tồn kho chỉ được trừ sau khi phiếu được duyệt.');
+                $this->redirect('xuat-kho/yeu-cau');
+                return;
             }
             $maPhieuXuat = PhieuXuatKho::issue($id, $rawAlloc, Auth::staffId(), $reason, $note);
             $this->flash('success', 'Đã lập phiếu xuất kho ' . $maPhieuXuat . ' và cập nhật tồn kho.');
@@ -540,6 +598,117 @@ class XuatKhoController extends Controller
             'Lập phiếu xuất kho',
             [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Lập phiếu xuất kho', null]]
         ));
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Batch 3F — Ban giám đốc duyệt phiếu xuất kho do Quản lý kho lập     */
+    /* ------------------------------------------------------------------ */
+
+    /** GET xuat-kho/phieu-xuat/approve — danh sách hoặc chi tiết phiếu chờ duyệt. */
+    public function approveIssue(): void
+    {
+        if (current_role() !== ROLE_DIRECTOR) {
+            $this->forbidden('Chỉ Ban giám đốc được phê duyệt phiếu xuất kho.');
+            return;
+        }
+
+        $id = $this->getString('id');
+        if ($id === '') {
+            $this->render('xuat-kho/phieu-xuat-approve', [
+                'slip'    => null,
+                'details' => [],
+                'pending' => PhieuXuatKho::pendingDrafts(null, 100),
+                'error'   => '',
+            ], $this->pageConfig(
+                'Duyệt phiếu xuất kho',
+                [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Duyệt phiếu xuất kho', null]]
+            ));
+            return;
+        }
+
+        $slip = PhieuXuatKho::findDraft($id);
+        if (!$slip) {
+            $this->flash('error', 'Không tìm thấy phiếu xuất kho ' . $id . '.');
+            $this->redirect('xuat-kho/phieu-xuat/approve');
+            return;
+        }
+        if ($slip['trangThai'] !== PhieuXuatKho::STATUS_PENDING) {
+            $this->flash('warning', 'Chỉ phê duyệt được phiếu xuất đang ở trạng thái Chờ duyệt.');
+            $this->redirect('xuat-kho/phieu-xuat/approve');
+            return;
+        }
+
+        $this->render('xuat-kho/phieu-xuat-approve', [
+            'slip'    => $slip,
+            'details' => PhieuXuatKho::draftDetails($id),
+            'pending' => [],
+            'error'   => '',
+        ], $this->pageConfig(
+            'Duyệt phiếu xuất kho',
+            [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Duyệt phiếu xuất kho', null]]
+        ));
+    }
+
+    /** POST xuat-kho/phieu-xuat/approve/save — duyệt (trừ tồn) hoặc từ chối phiếu. */
+    public function saveIssueApproval(): void
+    {
+        if (current_role() !== ROLE_DIRECTOR) {
+            $this->forbidden('Chỉ Ban giám đốc được phê duyệt phiếu xuất kho.');
+            return;
+        }
+
+        $id     = $this->postString('maPhieuXuat');
+        $action = $this->postString('action');
+        $reason = $this->postString('lyDoTuChoi');
+
+        $slip = PhieuXuatKho::findDraft($id);
+        if (!$slip) {
+            $this->flash('error', 'Không tìm thấy phiếu xuất kho ' . $id . '.');
+            $this->redirect('xuat-kho/phieu-xuat/approve');
+            return;
+        }
+
+        $approveUrl = 'xuat-kho/phieu-xuat/approve?id=' . rawurlencode($id);
+
+        try {
+            if ($action === 'approve') {
+                PhieuXuatKho::approveDraft($id, Auth::staffId());
+                $this->notifySafely(function () use ($slip, $id) {
+                    ThongBao::notifyUser(
+                        (string)$slip['maNhanVienThuKho'],
+                        'Phiếu xuất kho đã được duyệt',
+                        'Phiếu xuất ' . $id . ' đã được Ban giám đốc duyệt và trừ tồn kho.',
+                        'xuat-kho/yeu-cau/detail?id=' . rawurlencode((string)$slip['maYeuCauXuat']),
+                        'success'
+                    );
+                });
+                $this->flash('success', 'Đã duyệt phiếu xuất ' . $id . ' và cập nhật tồn kho.');
+            } elseif ($action === 'reject') {
+                PhieuXuatKho::rejectDraft($id, Auth::staffId(), $reason);
+                $this->notifySafely(function () use ($slip, $id, $reason) {
+                    ThongBao::notifyUser(
+                        (string)$slip['maNhanVienThuKho'],
+                        'Phiếu xuất kho bị từ chối',
+                        'Phiếu xuất ' . $id . ' bị từ chối. Lý do: ' . $reason,
+                        'xuat-kho/yeu-cau/detail?id=' . rawurlencode((string)$slip['maYeuCauXuat']),
+                        'danger'
+                    );
+                });
+                $this->flash('success', 'Đã từ chối phiếu xuất ' . $id . '.');
+            } else {
+                $this->flash('error', 'Thao tác phê duyệt phiếu xuất không hợp lệ.');
+                $this->redirect($approveUrl);
+                return;
+            }
+        } catch (\Throwable $ex) {
+            $this->flash('error', $ex instanceof \RuntimeException
+                ? $ex->getMessage()
+                : 'Không thể cập nhật phiếu xuất. Vui lòng thử lại.');
+            $this->redirect($approveUrl);
+            return;
+        }
+
+        $this->redirect('xuat-kho/phieu-xuat/approve');
     }
 
     /* ------------------------------------------------------------------ */
@@ -576,6 +745,60 @@ class XuatKhoController extends Controller
         ];
     }
 
+    /**
+     * Phạm vi kho để xem/thao tác yêu cầu xuất kho.
+     * null = không giới hạn (Quản trị viên, Ban giám đốc); '-1' = tài khoản chưa được phân công kho
+     * (không khớp kho nào nên không xem được dữ liệu — fail-closed).
+     */
+    private function requestScope(): ?string
+    {
+        $role = current_role();
+        if ($role === ROLE_ADMIN || $role === ROLE_DIRECTOR) {
+            return null;
+        }
+        $scope = (string)($this->warehouseScope() ?? '');
+        return $scope === '' ? '-1' : $scope;
+    }
+
+    /** Phạm vi kho khi phê duyệt: Ban giám đốc duyệt mọi kho. */
+    private function approvalScope(bool $isDirector): ?string
+    {
+        return $isDirector ? null : $this->requestScope();
+    }
+
+    /** Gửi thông báo cho đúng cấp duyệt: QL kho lập → BGĐ; nhân viên lập → QL kho phụ trách. */
+    private function notifyApproversOfRequest(string $id): void
+    {
+        $request = PhieuYeuCauXuatKho::find($id);
+        if (!$request) {
+            return;
+        }
+
+        $creatorId = (string)$request['maNhanVienLap'];
+        $creator   = NhanVien::find($creatorId);
+        $isManager = (string)($creator['vaiTro'] ?? '') === 'Quản lý kho';
+        $maKho     = (string)($request['maKho'] ?? '');
+
+        $title   = 'Yêu cầu xuất kho chờ phê duyệt';
+        $message = 'Yêu cầu ' . $id . ' vừa được lập và đang chờ phê duyệt.';
+
+        if ($isManager) {
+            $recipients = NhanVien::activeIdsByRoles(ROLE_DIRECTOR, $creatorId);
+            $link = 'xuat-kho/yeu-cau/approve-director?id=' . rawurlencode($id);
+        } else {
+            $recipients = $maKho !== '' ? NhanVien::activeManagerIdsByKho($maKho, $creatorId) : [];
+            $link = 'xuat-kho/yeu-cau/approve?id=' . rawurlencode($id);
+            if (!$recipients) {
+                $recipients = NhanVien::activeIdsByRoles(ROLE_DIRECTOR, $creatorId);
+                $link = 'xuat-kho/yeu-cau/approve-director?id=' . rawurlencode($id);
+            }
+        }
+
+        foreach ($recipients as $staffId) {
+            ThongBao::notifyUser($staffId, $title, $message, $link, 'warning');
+        }
+    }
+
     private function findRequestOrRedirect(string $id): ?array
     {
         $id = trim($id);
@@ -584,9 +807,9 @@ class XuatKhoController extends Controller
             $this->redirect('xuat-kho/yeu-cau');
             return null;
         }
-        $request = PhieuYeuCauXuatKho::find($id);
+        $request = PhieuYeuCauXuatKho::find($id, $this->requestScope());
         if (!$request) {
-            $this->flash('error', 'Không tìm thấy yêu cầu xuất kho ' . $id . '.');
+            $this->flash('error', 'Không tìm thấy yêu cầu xuất kho ' . $id . ' trong phạm vi kho bạn được truy cập.');
             $this->redirect('xuat-kho/yeu-cau');
             return null;
         }

@@ -205,6 +205,13 @@ class HangBatThuong extends Model
                     [MaChungTu::next('HangBatThuong'), $r['maLoHang'], $r['maViTri'], 'Hết hạn', $soLuong, $maNhanVien, self::TT_CACH_LY,
                      mb_substr('Quét tự động: lô hết hạn ' . date('d/m/Y', strtotime((string)$r['ngayHetHan'])) . ', còn tồn ' . $r['soLuongTon'], 0, 255)]
                 );
+                // D-23/C-1: loại khỏi tồn khả dụng ngay khi ghi nhận (cách ly).
+                static::exec(
+                    'UPDATE TonKho
+                        SET soLuongCachLy = LEAST(soLuongTon, soLuongCachLy + ?), ngayCapNhatCuoi = NOW()
+                      WHERE maLoHang = ? AND maViTri = ?',
+                    [$soLuong, $r['maLoHang'], $r['maViTri']]
+                );
                 $created++;
             }
             return $created;
@@ -217,8 +224,8 @@ class HangBatThuong extends Model
         if ($scope === '') {
             return [];
         }
-        $sql = "SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                       (t.soLuongTon - t.soLuongDaGiu) AS khaDung, t.ngayCapNhatCuoi,
+        $sql = "SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                       (t.soLuongTon - t.soLuongCachLy) AS khaDung, t.ngayCapNhatCuoi,
                        l.maHangHoa, l.soLoNhaCungCap, l.ngaySanXuat, l.ngayHetHan, l.trangThaiQC,
                        DATEDIFF(l.ngayHetHan, CURDATE()) AS soNgayConLai,
                        h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan,
@@ -284,6 +291,15 @@ class HangBatThuong extends Model
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$ma, $maLo, $maViTri, $loai, $soLuong, $maNhanVien, self::TT_CACH_LY, $moTaDb]
         );
+
+        // D-23/C-1: giữ riêng phần hàng bất thường, loại khỏi tồn khả dụng (vẫn thuộc tồn vật lý).
+        static::exec(
+            'UPDATE TonKho
+                SET soLuongCachLy = LEAST(soLuongTon, soLuongCachLy + ?), ngayCapNhatCuoi = NOW()
+              WHERE maLoHang = ? AND maViTri = ?',
+            [$soLuong, $maLo, $maViTri]
+        );
+
         return $ma;
     }
 

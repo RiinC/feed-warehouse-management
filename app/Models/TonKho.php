@@ -15,6 +15,25 @@ use Core\Model;
  */
 class TonKho extends Model
 {
+    /** Các dòng tồn thực tế (> 0) trong một kho, kèm thông tin lô/hàng/vị trí (dùng cho kiểm kê). */
+    public static function lotsTrongKho(string $maKho): array
+    {
+        return static::all(
+            "SELECT tk.maTonKho, tk.soLuongTon, tk.maViTri,
+                    lh.maLoHang, lh.ngayHetHan, lh.ngaySanXuat,
+                    hh.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan, hh.loaiHangHoa,
+                    vt.tenViTri, kv.maKhuVuc, kv.tenKhuVuc
+             FROM TonKho tk
+             JOIN ViTriLuuTru vt ON vt.maViTri = tk.maViTri
+             JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+             JOIN LoHang lh ON lh.maLoHang = tk.maLoHang
+             JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
+             WHERE kv.maKho = ? AND tk.soLuongTon > 0
+             ORDER BY hh.tenHangHoa, lh.maLoHang",
+            [$maKho]
+        );
+    }
+
     /** Mệnh đề FROM dùng chung cho tra cứu tồn và báo cáo. */
     public const FROM_SQL = ' FROM TonKho t
         JOIN LoHang l ON l.maLoHang = t.maLoHang
@@ -100,9 +119,9 @@ class TonKho extends Model
         if ($conHang === '1') {
             $where .= ' AND t.soLuongTon > 0';
         } elseif ($conHang === 'kha-dung') {
-            $where .= ' AND (t.soLuongTon - t.soLuongDaGiu) > 0';
+            $where .= ' AND (t.soLuongTon - t.soLuongCachLy) > 0';
         } elseif ($conHang === 'da-giu') {
-            $where .= ' AND t.soLuongDaGiu > 0';
+            $where .= ' AND t.soLuongCachLy > 0';
         } elseif ($conHang === 'het-ton') {
             $where .= ' AND t.soLuongTon <= 0';
         }
@@ -128,8 +147,8 @@ class TonKho extends Model
         $orderBy = $sortCol ? ($sortCol . ' ' . $sortDir . ', l.ngayHetHan ASC, v.maViTri ASC') : 'k.maKho, h.tenHangHoa, l.ngayHetHan, v.maViTri';
 
         $rows = static::all(
-            'SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                    (t.soLuongTon - t.soLuongDaGiu) AS soLuongKhaDung, t.ngayCapNhatCuoi,
+            'SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                    (t.soLuongTon - t.soLuongCachLy) AS soLuongKhaDung, t.ngayCapNhatCuoi,
                     l.ngayHetHan, l.trangThaiQC, l.trangThaiVongDoi, l.maLoHang AS lo,
                     DATEDIFF(l.ngayHetHan, CURDATE()) AS soNgayConLai,
                     h.maHangHoa, h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan,
@@ -158,7 +177,8 @@ class TonKho extends Model
                     COUNT(DISTINCT t.maViTri) AS soViTri,
                     COALESCE(SUM(t.soLuongTon), 0) AS soLuongTon,
                     COALESCE(SUM(t.soLuongDaGiu), 0) AS soLuongDaGiu,
-                    COALESCE(SUM(t.soLuongTon - t.soLuongDaGiu), 0) AS soLuongKhaDung,
+                    COALESCE(SUM(t.soLuongCachLy), 0) AS soLuongCachLy,
+                    COALESCE(SUM(t.soLuongTon - t.soLuongCachLy), 0) AS soLuongKhaDung,
                     MIN(CASE WHEN t.soLuongTon > 0 THEN l.ngayHetHan END) AS ngayHetHanGanNhat,
                     MAX(t.ngayCapNhatCuoi) AS ngayCapNhatCuoi'
             . self::FROM_SQL . $where . '
@@ -174,8 +194,8 @@ class TonKho extends Model
     public static function findDetail(int $maTonKho): ?array
     {
         return static::one(
-            'SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                    (t.soLuongTon - t.soLuongDaGiu) AS soLuongKhaDung, t.ngayCapNhatCuoi,
+            'SELECT t.maTonKho, t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                    (t.soLuongTon - t.soLuongCachLy) AS soLuongKhaDung, t.ngayCapNhatCuoi,
                     l.soLoNhaCungCap, l.ngaySanXuat, l.ngayHetHan, l.soLuongBanDau,
                     l.trangThaiQC, l.trangThaiVongDoi, DATEDIFF(l.ngayHetHan, CURDATE()) AS soNgayConLai,
                     h.maHangHoa, h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan, h.dieuKienBaoQuan, h.moTa AS moTaHangHoa,
@@ -195,6 +215,7 @@ class TonKho extends Model
         $r = static::one(
             'SELECT COUNT(*) AS soDong, COALESCE(SUM(t.soLuongTon), 0) AS tongTon,
                     COALESCE(SUM(t.soLuongDaGiu), 0) AS tongDaGiu,
+                    COALESCE(SUM(t.soLuongCachLy), 0) AS tongCachLy,
                     COUNT(DISTINCT h.maHangHoa) AS soMatHang,
                     COUNT(DISTINCT t.maLoHang) AS soLo,
                     COALESCE(SUM(CASE WHEN l.ngayHetHan < CURDATE() THEN t.soLuongTon ELSE 0 END), 0) AS tonHetHan,
@@ -250,8 +271,8 @@ class TonKho extends Model
 
     public static function sourceOptions(?string $scope): array
     {
-        $sql = "SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                       (t.soLuongTon - t.soLuongDaGiu) AS khaDung,
+        $sql = "SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                       (t.soLuongTon - t.soLuongCachLy) AS khaDung,
                        l.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan, l.ngayHetHan, l.trangThaiQC, l.trangThaiVongDoi,
                        v.tenViTri, k.tenKhuVuc, k.maKho, kho.tenKho
             FROM TonKho t
@@ -260,7 +281,7 @@ class TonKho extends Model
             JOIN ViTriLuuTru v ON v.maViTri = t.maViTri
             JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
             JOIN Kho kho ON kho.maKho = k.maKho
-            WHERE (t.soLuongTon - t.soLuongDaGiu) > 0
+            WHERE (t.soLuongTon - t.soLuongCachLy) > 0
               AND v.trangThai NOT IN ('Đã khóa', 'Đang bảo trì')
               AND k.trangThai = 'Đang hoạt động' AND kho.trangThai = 'Đang hoạt động'";
         $params = [];
@@ -276,14 +297,14 @@ class TonKho extends Model
     {
         $sql = "SELECT t.maLoHang, k.maKho, kho.tenKho, l.maHangHoa, hh.tenHangHoa, hh.donViTinhChuan,
                        l.ngayHetHan, l.trangThaiQC, l.trangThaiVongDoi,
-                       SUM(t.soLuongTon - t.soLuongDaGiu) AS khaDung, COUNT(*) AS soViTri
+                       SUM(t.soLuongTon - t.soLuongCachLy) AS khaDung, COUNT(*) AS soViTri
             FROM TonKho t
             JOIN LoHang l ON l.maLoHang = t.maLoHang
             JOIN HangHoa hh ON hh.maHangHoa = l.maHangHoa
             JOIN ViTriLuuTru v ON v.maViTri = t.maViTri
             JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
             JOIN Kho kho ON kho.maKho = k.maKho
-            WHERE (t.soLuongTon - t.soLuongDaGiu) > 0
+            WHERE (t.soLuongTon - t.soLuongCachLy) > 0
               AND v.trangThai NOT IN ('Đã khóa', 'Đang bảo trì')
               AND k.trangThai = 'Đang hoạt động' AND kho.trangThai = 'Đang hoạt động'";
         $params = [];
@@ -305,15 +326,15 @@ class TonKho extends Model
 
     public static function positionsForLot(string $maLoHang, string $maKho, ?string $scope): array
     {
-        $sql = "SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                       (t.soLuongTon - t.soLuongDaGiu) AS khaDung,
+        $sql = "SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                       (t.soLuongTon - t.soLuongCachLy) AS khaDung,
                        v.tenViTri, v.sucChuaToiDa, v.maKhuVuc, k.tenKhuVuc, k.maKho, kho.tenKho
             FROM TonKho t
             JOIN ViTriLuuTru v ON v.maViTri = t.maViTri
             JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
             JOIN Kho kho ON kho.maKho = k.maKho
             WHERE t.maLoHang = ? AND k.maKho = ?
-              AND (t.soLuongTon - t.soLuongDaGiu) > 0
+              AND (t.soLuongTon - t.soLuongCachLy) > 0
               AND v.trangThai NOT IN ('Đã khóa', 'Đang bảo trì')";
         $params = [$maLoHang, $maKho];
         if ($scope !== null && $scope !== '') {

@@ -34,6 +34,9 @@ code { background: #eef1f6; padding: 1px 6px; border-radius: 4px; font-size: 12.
 .topbar { height: var(--topbar-h); background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 20px; position: sticky; top: 0; z-index: 30; }
 .topbar-title { font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-user { display: flex; align-items: center; gap: 10px; }
+.topbar-kho { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.topbar-kho select { padding: 4px 6px; border: 1px solid #d0d7de; border-radius: 6px; background: #fff; font-size: 12px; max-width: 190px; }
+.result-summary { margin: 8px 0 4px; font-size: 13px; }
 .topbar-user-info { display: flex; flex-direction: column; line-height: 1.25; text-align: right; }
 .topbar-user-info small { color: var(--muted); font-size: 12px; }
 .avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }

@@ -8,7 +8,10 @@
 function render_data_table(array $columns, array $rows, array $options = []): void
 {
     $stt = !empty($options['stt']);
-    $sttStart = max(0, (int)($options['stt_start'] ?? 0));
+    // STT liên tục giữa các trang: mặc định tính theo ?page= nếu view không truyền stt_start
+    $sttStart = array_key_exists('stt_start', $options)
+        ? max(0, (int)$options['stt_start'])
+        : max(0, (((int)($_GET['page'] ?? 1)) - 1) * max(1, (int)($options['per_page'] ?? config('per_page', 10))));
     $actions = $options['actions'] ?? null;
     $rowAttrsFn = is_callable($options['row_attrs'] ?? null) ? $options['row_attrs'] : null;
     $sortKey = (string)($options['sort_key'] ?? '');

@@ -12,10 +12,13 @@ class ErrorController extends Controller
         405 => ['Phương thức không được hỗ trợ', 'Yêu cầu này không được phép.', 'Hãy quay lại trang trước và thao tác lại.'],
     ];
 
-    public function show(int $code): void
+    public function show(int $code, string $message = ''): void
     {
         http_response_code($code);
         [$title, $heading, $hint] = self::MESSAGES[$code] ?? self::MESSAGES[404];
+        if ($message !== '') {
+            $hint = $message;
+        }
         $logged = Auth::check();
         $this->render('errors/error', [
             'heading' => $heading, 'hint' => $hint,

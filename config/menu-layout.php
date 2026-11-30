@@ -19,10 +19,13 @@
 $home = ['label' => 'Tổng quan', 'icon' => 'home', 'route' => 'dashboard'];
 $system = ['label' => 'Hệ thống', 'icon' => 'settings', 'items' => [
     ['Tài khoản', 'tai-khoan'],   // chỉ Quản trị viên
+    ['Trang cá nhân', 'ca-nhan'],
     ['Thông báo', 'thong-bao'],
 ]];
 // Vai trò không phải Quản trị viên chỉ có Thông báo -> mục đơn, không cần nhóm "Hệ thống"
 $notice = ['label' => 'Thông báo', 'icon' => 'bell', 'route' => 'thong-bao'];
+// Trang cá nhân — mọi vai trò đều có (xem thông tin, đổi mật khẩu)
+$profile = ['label' => 'Trang cá nhân', 'icon' => 'users', 'route' => 'ca-nhan'];
 
 return [
     // ---------------- Quản trị viên: toàn bộ nhóm chức năng ----------------
@@ -71,6 +74,7 @@ return [
             ['Tồn kho', 'ton-kho'],
         ]],
         ['label' => 'Báo cáo', 'icon' => 'chart', 'route' => 'bao-cao'],
+        $profile,
         $notice,
     ],
 
@@ -93,6 +97,7 @@ return [
             ['Lô hàng', 'lo-hang'],
             ['Tồn kho', 'ton-kho'],
         ]],
+        $profile,
         $notice,
     ],
 
@@ -107,6 +112,7 @@ return [
             ['Xử lý hàng bất thường', 'hang-bat-thuong'],
         ]],
         ['label' => 'Tra cứu tồn kho', 'icon' => 'search', 'route' => 'ton-kho'],
+        $profile,
         $notice,
     ],
 
@@ -115,6 +121,7 @@ return [
         $home,
         ['label' => 'Xử lý hàng bất thường', 'icon' => 'list', 'route' => 'hang-bat-thuong'],
         ['label' => 'Báo cáo', 'icon' => 'chart', 'route' => 'bao-cao'],
+        $profile,
         $notice,
     ],
 ];

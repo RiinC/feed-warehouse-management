@@ -18,7 +18,7 @@ $tongCong = $tongCong ?? [];
 $laQuanLyKho = (bool)($laQuanLyKho ?? false);
 $maBaoCao = (string)($chiTiet['maBaoCao'] ?? '');
 $canDanhDau = !$laQuanLyKho && !empty($canDanhDau) && ($chiTiet['trangThai'] ?? '') === 'Chưa xem' && preg_match('/\ABC[0-9]{6}\z/', $maBaoCao) === 1;
-$daThuDanhDau = ($_GET['readAttempt'] ?? '') === '1';
+$daThuDanhDau = (bool)($readAttempt ?? false);
 $urlChiTiet = $url . '/detail?' . http_build_query(['maBaoCao'=>$maBaoCao, 'readAttempt'=>'1']);
 $cotSo = ['tonDauKy','nhapTrongKy','xuatTrongKy','tonCuoiKy'];
 $fields = [

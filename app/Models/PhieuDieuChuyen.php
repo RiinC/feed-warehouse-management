@@ -232,7 +232,7 @@ class PhieuDieuChuyen extends Model
             if (!$stock) {
                 throw new \RuntimeException('Lô hàng không có tồn tại vị trí nguồn.');
             }
-            $avail = (float)$stock['soLuongTon'] - (float)$stock['soLuongDaGiu'];
+            $avail = (float)$stock['soLuongTon'] - (float)$stock['soLuongCachLy'];
             if ($qty > $avail + self::EPS) {
                 throw new \RuntimeException('Số lượng vượt quá tồn khả dụng tại vị trí nguồn (' . round(max(0, $avail), 2) . ' kg).');
             }
@@ -277,7 +277,7 @@ class PhieuDieuChuyen extends Model
                 $locked[$c] = ViTriLuuTru::lockForUpdate($c);
             }
             $stock = TonKho::findRow((string)$p['maLoHang'], (string)$p['maViTriNguon']);
-            $avail = $stock ? ((float)$stock['soLuongTon'] - (float)$stock['soLuongDaGiu']) : 0;
+            $avail = $stock ? ((float)$stock['soLuongTon'] - (float)$stock['soLuongCachLy']) : 0;
             if ($avail + self::EPS < (float)$p['soLuongDuKien']) {
                 throw new \RuntimeException('Tồn khả dụng tại vị trí nguồn không còn đủ (' . round(max(0, $avail), 2) . ' kg). Hãy từ chối phiếu.');
             }
@@ -385,7 +385,7 @@ class PhieuDieuChuyen extends Model
             if (!$stock) {
                 throw new \RuntimeException('Không tìm thấy tồn của lô tại vị trí nguồn.');
             }
-            $avail = (float)$stock['soLuongTon'] - (float)$stock['soLuongDaGiu'];
+            $avail = (float)$stock['soLuongTon'] - (float)$stock['soLuongCachLy'];
             if ($qty > $avail + self::EPS) {
                 throw new \RuntimeException('Tồn thực tế tại vị trí nguồn không đủ (còn ' . round(max(0, $avail), 2) . ' kg).');
             }

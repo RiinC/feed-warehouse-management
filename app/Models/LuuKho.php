@@ -76,6 +76,67 @@ class LuuKho extends Model
             $pnk = LoHang::firstPhieuCode((string)$d['maLoHang']);
             $note = trim((string)($d['ghiChu'] ?? ''));
             if (mb_strlen($note) > 255) { $note = mb_substr($note, 0, 255); }
+            // F-02: chuyển tồn kho thực tế từ vị trí đang giữ hàng (thường là khu tiếp nhận tạm)
+            // sang vị trí đích; tổng tồn của kho không đổi, mỗi chiều ghi 1 bút toán sổ cái.
+            $src = static::one(
+                "SELECT t.maTonKho, t.maViTri, t.soLuongTon
+                   FROM TonKho t
+                   JOIN ViTriLuuTru v ON v.maViTri = t.maViTri
+                   JOIN KhuVuc kv ON kv.maKhuVuc = v.maKhuVuc
+                  WHERE t.maLoHang = ? AND t.maViTri <> ? AND t.soLuongTon > 0
+                  ORDER BY (kv.loaiKhuVuc = 'Tiếp nhận tạm') DESC, t.soLuongTon DESC
+                  LIMIT 1
+                  FOR UPDATE",
+                [(string)$d['maLoHang'], (string)$d['maViTri']]
+            );
+            if ($src) {
+                $move = min($qty, (float)$src['soLuongTon']);
+                if ($move > self::EPS) {
+                    $before = (float)$src['soLuongTon'];
+                    $after  = round($before - $move, 6);
+                    static::exec(
+                        'UPDATE TonKho SET soLuongTon = ?, ngayCapNhatCuoi = NOW() WHERE maTonKho = ?',
+                        [$after, $src['maTonKho']]
+                    );
+                    $dst = static::one(
+                        'SELECT maTonKho, soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? FOR UPDATE',
+                        [(string)$d['maLoHang'], (string)$d['maViTri']]
+                    );
+                    if ($dst) {
+                        static::exec(
+                            'UPDATE TonKho SET soLuongTon = soLuongTon + ?, ngayCapNhatCuoi = NOW() WHERE maTonKho = ?',
+                            [$move, $dst['maTonKho']]
+                        );
+                    } else {
+                        static::exec(
+                            'INSERT INTO TonKho (maLoHang, maViTri, soLuongTon, soLuongDaGiu, soLuongCachLy)
+                             VALUES (?, ?, ?, 0, 0)',
+                            [(string)$d['maLoHang'], (string)$d['maViTri'], $move]
+                        );
+                    }
+                    static::exec(
+                        'INSERT INTO LichSuBienDongTonKho
+                            (maBienDong, maLoHang, maViTri, loaiGiaoDich, soLuongBienDong,
+                             soLuongTonTruoc, soLuongTonSau, maChungTuLienQuan, maNhanVienThucHien, ghiChu)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [MaChungTu::next('LichSuBienDongTonKho'), (string)$d['maLoHang'], (string)$src['maViTri'],
+                         'Điều chuyển đi', -1 * $move, $before, $after, $pnk !== null && $pnk !== '' ? $pnk : 'LUUKHO',
+                         $staffId, 'Gán vị trí: chuyển sang ' . (string)$d['maViTri']]
+                    );
+                    $dstBefore = $dst ? (float)$dst['soLuongTon'] : 0.0;
+                    static::exec(
+                        'INSERT INTO LichSuBienDongTonKho
+                            (maBienDong, maLoHang, maViTri, loaiGiaoDich, soLuongBienDong,
+                             soLuongTonTruoc, soLuongTonSau, maChungTuLienQuan, maNhanVienThucHien, ghiChu)
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                        [MaChungTu::next('LichSuBienDongTonKho'), (string)$d['maLoHang'], (string)$d['maViTri'],
+                         'Điều chuyển đến', $move, $dstBefore, round($dstBefore + $move, 6),
+                         $pnk !== null && $pnk !== '' ? $pnk : 'LUUKHO', $staffId,
+                         'Gán vị trí: nhận từ ' . (string)$src['maViTri']]
+                    );
+                }
+            }
+
             self::record((string)$d['maLoHang'], (string)$d['maViTri'], $pnk, $qty, $staffId, $note !== '' ? $note : 'Gán lô vào vị trí lưu trữ');
             ViTriLuuTru::refreshStatus((string)$d['maViTri']);
             return ['maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty, 'conLaiSau' => max(0, $state['conLai'] - $qty)];

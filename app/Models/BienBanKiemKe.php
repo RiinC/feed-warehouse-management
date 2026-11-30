@@ -621,7 +621,7 @@ class BienBanKiemKe extends Model
             if (!$bb) {
                 throw new \RuntimeException('Không tìm thấy biên bản kiểm kê.');
             }
-            if (\Core\Auth::role() !== ROLE_ADMIN && $bb['maNhanVienTruongDoan'] !== $staffId) {
+            if ($bb['maNhanVienTruongDoan'] !== $staffId) {
                 throw new \RuntimeException('Chỉ nhân viên được phân công phụ trách mới có quyền gửi quản lý duyệt.');
             }
             if (!in_array($bb['trangThai'], ['Chờ xử lý', 'Từ chối'], true)) {
@@ -679,7 +679,7 @@ class BienBanKiemKe extends Model
                 throw new \RuntimeException('Không tìm thấy biên bản kiểm kê.');
             }
             $userKho = self::resolveUserKho();
-            if (\Core\Auth::role() !== ROLE_ADMIN && $userKho !== '' && $bb['maKho'] !== $userKho) {
+            if (\Core\Auth::role() === ROLE_ADMIN || $userKho === '' || $bb['maKho'] !== $userKho) {
                 throw new \RuntimeException('Bạn chỉ được thao tác trên biên bản thuộc kho mình phụ trách.');
             }
             if ($bb['trangThai'] !== 'Đang xử lý') {
@@ -715,7 +715,7 @@ class BienBanKiemKe extends Model
                 throw new \RuntimeException('Không tìm thấy biên bản kiểm kê cần hủy.');
             }
             $userKho = self::resolveUserKho();
-            if (\Core\Auth::role() !== ROLE_ADMIN && $userKho !== '' && $bb['maKho'] !== $userKho) {
+            if (\Core\Auth::role() === ROLE_ADMIN || $userKho === '' || $bb['maKho'] !== $userKho) {
                 throw new \RuntimeException('Bạn chỉ được thao tác trên biên bản thuộc kho mình phụ trách.');
             }
             if ($bb['trangThai'] !== 'Chờ xử lý') {
@@ -747,7 +747,7 @@ class BienBanKiemKe extends Model
                 throw new \RuntimeException('Không tìm thấy biên bản kiểm kê.');
             }
             $userKho = self::resolveUserKho();
-            if (\Core\Auth::role() !== ROLE_ADMIN && $userKho !== '' && $bb['maKho'] !== $userKho) {
+            if (\Core\Auth::role() === ROLE_ADMIN || $userKho === '' || $bb['maKho'] !== $userKho) {
                 throw new \RuntimeException('Bạn chỉ được thao tác trên biên bản thuộc kho mình phụ trách.');
             }
             if ($bb['trangThai'] !== 'Đang xử lý') {

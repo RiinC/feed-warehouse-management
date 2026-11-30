@@ -21,6 +21,9 @@ use Core\Model;
 class PhieuXuatKho extends Model
 {
     public const STATUS_DONE = 'Đã xuất kho';
+    /** Batch 3F: phiếu do Quản lý kho lập phải chờ Ban giám đốc duyệt. */
+    public const STATUS_PENDING = 'Chờ duyệt';
+    public const STATUS_CANCELLED = 'Đã hủy';
 
     /** Kho của nhân viên đang đăng nhập; null nếu không có (ví dụ Quản trị viên). */
     public static function warehouseOfStaff(string $staffId): ?string
@@ -30,7 +33,133 @@ class PhieuXuatKho extends Model
         return $maKho !== null && $maKho !== '' ? (string)$maKho : null;
     }
 
-    /** Hệ số quy đổi đơn vị của dòng yêu cầu. */
+    /**
+     * Batch 3F — Lập phiếu xuất ở trạng thái "Chờ duyệt" (KHÔNG trừ tồn).
+     * Dùng khi Quản lý kho lập phiếu; Ban giám đốc duyệt ở approveDraft().
+     */
+    public static function issueDraft(
+        string $requestId,
+        array $rawAllocations,
+        string $staffId,
+        string $lyDoChonKhac = '',
+        string $ghiChu = ''
+    ): string {
+        return static::transaction(function () use ($requestId, $rawAllocations, $staffId, $lyDoChonKhac, $ghiChu) {
+            $request = PhieuYeuCauXuatKho::findForUpdate($requestId);
+            if (!$request) {
+                throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.');
+            }
+            if ($request['trangThai'] !== PhieuYeuCauXuatKho::STATUS_APPROVED) {
+                throw new \RuntimeException('Chỉ lập phiếu xuất từ yêu cầu đã duyệt.');
+            }
+            if (empty($request['maKho'])) {
+                throw new \RuntimeException('Yêu cầu chưa xác định kho, không thể lập phiếu xuất. Cần xác nhận kho trước.');
+            }
+            $requestKho = (string)$request['maKho'];
+            $staffKho = self::warehouseOfStaff($staffId);
+            if ($staffKho !== null && $staffKho !== $requestKho) {
+                throw new \RuntimeException('Yêu cầu xuất kho không thuộc kho bạn phụ trách.');
+            }
+
+            $existing = static::one(
+                'SELECT maPhieuXuat FROM PhieuXuatKho WHERE maYeuCauXuat = ? FOR UPDATE',
+                [$requestId]
+            );
+            if ($existing) {
+                throw new \RuntimeException('Yêu cầu này đã có phiếu xuất kho.');
+            }
+
+            $proposal = self::buildProposal($requestId, $requestKho);
+            if (!$proposal['request'] || !$proposal['lines']) {
+                throw new \RuntimeException('Yêu cầu không có dòng hàng hóa để xuất.');
+            }
+
+            $allocations = self::normalizeSubmitted($proposal, $rawAllocations);
+            if (self::differsFromProposal($proposal, $allocations) && trim($lyDoChonKhac) === '') {
+                throw new \RuntimeException('Bạn đã chọn khác đề xuất FEFO; vui lòng ghi lý do.');
+            }
+
+            $rows = [];
+            foreach ($proposal['lines'] as $line) {
+                $detail = $line['detail'];
+                $detailId = (string)$detail['maChiTietYeuCauXuat'];
+                $coefficient = (float)$line['coefficient'];
+                $given = $allocations[$detailId] ?? [];
+                if (!$given) {
+                    throw new \RuntimeException('Chưa chọn lô xuất cho hàng hóa ' . $detail['tenHangHoa'] . '.');
+                }
+
+                $sumKg = 0.0;
+                foreach ($given as $key => $qtyUnit) {
+                    $parts = explode('|', (string)$key, 2);
+                    if (count($parts) !== 2 || $parts[0] === '' || $parts[1] === '') {
+                        throw new \RuntimeException('Lô/vị trí xuất không hợp lệ.');
+                    }
+                    $qtyKg = round((float)$qtyUnit * $coefficient, 6);
+                    if ($qtyKg <= 0) {
+                        throw new \RuntimeException('Số lượng xuất phải lớn hơn 0.');
+                    }
+                    $sumKg += $qtyKg;
+                    $rows[] = [
+                        'maLoHang'    => $parts[0],
+                        'maViTri'     => $parts[1],
+                        'qtyUnit'     => $qtyUnit,
+                        'qtyKg'       => $qtyKg,
+                        'donViTinh'   => $detail['donViTinh'],
+                        'coefficient' => $coefficient,
+                    ];
+                }
+
+                if (abs($sumKg - (float)$line['requiredKg']) > 0.01) {
+                    throw new \RuntimeException(
+                        'Tổng số lượng xuất của hàng hóa ' . $detail['tenHangHoa'] . ' phải bằng số lượng yêu cầu.'
+                    );
+                }
+            }
+
+            if (!$rows) {
+                throw new \RuntimeException('Chưa có lô hàng nào được chọn để xuất.');
+            }
+
+            $note = self::buildNote($lyDoChonKhac, $ghiChu);
+            $maPhieuXuat = self::nextCode();
+
+            static::exec(
+                'INSERT INTO PhieuXuatKho
+                    (maPhieuXuat, maYeuCauXuat, maKho, maNhanVienThuKho, ngayXuatKho, trangThai, ghiChu)
+                 VALUES (?, ?, ?, ?, NULL, ?, ?)',
+                [$maPhieuXuat, $requestId, $requestKho, $staffId, self::STATUS_PENDING, $note]
+            );
+
+            foreach ($rows as $row) {
+                static::exec(
+                    'INSERT INTO ChiTietPhieuXuatKho
+                        (maPhieuXuat, maLoHang, maViTri, soLuongXuat, donViTinh, heSoQuyDoiApDung)
+                     VALUES (?, ?, ?, ?, ?, ?)',
+                    [$maPhieuXuat, $row['maLoHang'], $row['maViTri'], $row['qtyUnit'], $row['donViTinh'], $row['coefficient']]
+                );
+            }
+
+            return $maPhieuXuat;
+        });
+    }
+
+    /** Gộp ghi chú + lý do chọn khác FEFO, giới hạn 255 ký tự. */
+    private static function buildNote(string $lyDoChonKhac, string $ghiChu): ?string
+    {
+        $parts = [];
+        if (trim($lyDoChonKhac) !== '') {
+            $parts[] = 'Lý do chọn lô khác FEFO: ' . trim($lyDoChonKhac);
+        }
+        if (trim($ghiChu) !== '') {
+            $parts[] = trim($ghiChu);
+        }
+        if (!$parts) {
+            return null;
+        }
+        return mb_substr(implode("\n", $parts), 0, 255);
+    }
+
     public static function coefficientFor(string $unit, float $heSoQuyDoi): float
     {
         if ($unit === 'kg') {
@@ -51,6 +180,14 @@ class PhieuXuatKho extends Model
         if (!$request) {
             return ['request' => null, 'lines' => [], 'canIssue' => false];
         }
+        // D-20/C-5: phiếu chưa xác định kho thì không thể đề xuất/xuất.
+        if (empty($request['maKho'])) {
+            return ['request' => $request, 'lines' => [], 'canIssue' => false];
+        }
+        if ($maKho !== null && (string)$request['maKho'] !== $maKho) {
+            return ['request' => $request, 'lines' => [], 'canIssue' => false];
+        }
+        $scopeKho = (string)$request['maKho'];
 
         $details = PhieuYeuCauXuatKho::details($requestId);
         $canIssue = $request['trangThai'] === PhieuYeuCauXuatKho::STATUS_APPROVED
@@ -63,7 +200,7 @@ class PhieuXuatKho extends Model
                 (float)$detail['heSoQuyDoi']
             );
             $requiredKg = round((float)$detail['soLuongYeuCau'] * $coefficient, 6);
-            $rows = self::eligibleRows((string)$detail['maHangHoa'], $maKho);
+            $rows = self::eligibleRows((string)$detail['maHangHoa'], $scopeKho);
             $remainingKg = $requiredKg;
             $availableKg = 0.0;
 
@@ -204,6 +341,14 @@ class PhieuXuatKho extends Model
             if ($request['trangThai'] !== PhieuYeuCauXuatKho::STATUS_APPROVED) {
                 throw new \RuntimeException('Chỉ lập phiếu xuất từ yêu cầu đã duyệt.');
             }
+            if (empty($request['maKho'])) {
+                throw new \RuntimeException('Yêu cầu chưa xác định kho, không thể lập phiếu xuất. Cần xác nhận kho trước.');
+            }
+            $requestKho = (string)$request['maKho'];
+            $staffKho = self::warehouseOfStaff($staffId);
+            if ($staffKho !== null && $staffKho !== $requestKho) {
+                throw new \RuntimeException('Yêu cầu xuất kho không thuộc kho bạn phụ trách.');
+            }
 
             $existing = static::one(
                 'SELECT maPhieuXuat FROM PhieuXuatKho WHERE maYeuCauXuat = ? FOR UPDATE',
@@ -213,8 +358,7 @@ class PhieuXuatKho extends Model
                 throw new \RuntimeException('Yêu cầu này đã có phiếu xuất kho.');
             }
 
-            $staffKho = self::warehouseOfStaff($staffId);
-            $proposal = self::buildProposal($requestId, $staffKho);
+            $proposal = self::buildProposal($requestId, $requestKho);
             if (!$proposal['request'] || !$proposal['lines']) {
                 throw new \RuntimeException('Yêu cầu không có dòng hàng hóa để xuất.');
             }
@@ -247,7 +391,7 @@ class PhieuXuatKho extends Model
                     [$maLoHang, $maViTri] = $parts;
 
                     $ton = static::one(
-                        'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
+                        'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
                                 l.maHangHoa, l.ngayHetHan, l.trangThaiQC, l.trangThaiVongDoi,
                                 kv.maKho
                          FROM TonKho t
@@ -278,7 +422,7 @@ class PhieuXuatKho extends Model
                     }
 
                     $qtyKg = round((float)$qtyUnit * $coefficient, 6);
-                    $availableKg = round((float)$ton['soLuongTon'] - (float)$ton['soLuongDaGiu'], 6);
+                    $availableKg = round((float)$ton['soLuongTon'] - (float)$ton['soLuongCachLy'], 6);
                     if ($qtyKg <= 0 || $qtyKg > $availableKg + 0.000001) {
                         throw new \RuntimeException('Số lượng xuất của lô ' . $maLoHang . ' vượt quá tồn khả dụng.');
                     }
@@ -363,7 +507,7 @@ class PhieuXuatKho extends Model
                 $affected = static::exec(
                     'UPDATE TonKho
                      SET soLuongTon = ?
-                     WHERE maLoHang = ? AND maViTri = ? AND soLuongTon - soLuongDaGiu >= ?',
+                     WHERE maLoHang = ? AND maViTri = ? AND soLuongTon - soLuongCachLy >= ?',
                     [$row['after'], $row['maLoHang'], $row['maViTri'], $row['qtyKg']]
                 );
                 if ($affected !== 1) {
@@ -414,6 +558,208 @@ class PhieuXuatKho extends Model
     }
 
     /** Sinh mã PXK + YYMMDD + 4 số thứ tự trong ngày. */
+    /** Danh sách phiếu xuất đang chờ Ban giám đốc duyệt (lọc theo kho nếu có). */
+    public static function pendingDrafts(?string $scopeKho = null, int $limit = 50): array
+    {
+        $sql = "SELECT p.maPhieuXuat, p.maYeuCauXuat, p.maKho, k.tenKho, p.maNhanVienThuKho,
+                       n.hoTen AS tenNhanVienLap, p.ghiChu
+                  FROM PhieuXuatKho p
+                  JOIN Kho k ON k.maKho = p.maKho
+                  JOIN NhanVien n ON n.maNhanVien = p.maNhanVienThuKho
+                 WHERE p.trangThai = ?";
+        $params = [self::STATUS_PENDING];
+        if ($scopeKho !== null && $scopeKho !== '') {
+            $sql .= ' AND p.maKho = ?';
+            $params[] = $scopeKho;
+        }
+        $sql .= ' ORDER BY p.maPhieuXuat DESC LIMIT ' . max(1, min(200, $limit));
+        return static::all($sql, $params);
+    }
+
+    /** Header phiếu xuất kèm tên kho/người lập/người duyệt. */
+    public static function findDraft(string $maPhieuXuat): ?array
+    {
+        return static::one(
+            "SELECT p.*, k.tenKho, n.hoTen AS tenNhanVienLap, n2.hoTen AS tenNhanVienDuyet,
+                    y.loaiYeuCauXuat, y.lyDoXuat
+               FROM PhieuXuatKho p
+               JOIN Kho k ON k.maKho = p.maKho
+               JOIN NhanVien n ON n.maNhanVien = p.maNhanVienThuKho
+               LEFT JOIN NhanVien n2 ON n2.maNhanVien = p.maNhanVienDuyet
+               JOIN PhieuYeuCauXuatKho y ON y.maYeuCauXuat = p.maYeuCauXuat
+              WHERE p.maPhieuXuat = ?",
+            [$maPhieuXuat]
+        );
+    }
+
+    /** Chi tiết phiếu xuất kèm thông tin lô/hàng hóa để BGĐ xem trước khi duyệt. */
+    public static function draftDetails(string $maPhieuXuat): array
+    {
+        return static::all(
+            "SELECT ct.*, l.maHangHoa, l.ngayHetHan, l.trangThaiQC,
+                    h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan,
+                    v.tenViTri, kv.tenKhuVuc
+               FROM ChiTietPhieuXuatKho ct
+               JOIN LoHang l ON l.maLoHang = ct.maLoHang
+               JOIN HangHoa h ON h.maHangHoa = l.maHangHoa
+               JOIN ViTriLuuTru v ON v.maViTri = ct.maViTri
+               JOIN KhuVuc kv ON kv.maKhuVuc = v.maKhuVuc
+              WHERE ct.maPhieuXuat = ?
+              ORDER BY ct.maChiTietPhieuXuat",
+            [$maPhieuXuat]
+        );
+    }
+
+    /**
+     * Batch 3F — Ban giám đốc duyệt phiếu xuất "Chờ duyệt": trừ tồn, ghi sổ cái,
+     * chuyển phiếu và yêu cầu sang "Đã xuất kho". Kiểm tra lại tồn khả dụng trong transaction.
+     */
+    public static function approveDraft(string $maPhieuXuat, string $staffId): void
+    {
+        static::transaction(function () use ($maPhieuXuat, $staffId) {
+            $slip = static::one(
+                'SELECT * FROM PhieuXuatKho WHERE maPhieuXuat = ? FOR UPDATE',
+                [$maPhieuXuat]
+            );
+            if (!$slip) {
+                throw new \RuntimeException('Không tìm thấy phiếu xuất kho ' . $maPhieuXuat . '.');
+            }
+            if ($slip['trangThai'] !== self::STATUS_PENDING) {
+                throw new \RuntimeException('Chỉ duyệt được phiếu xuất đang ở trạng thái Chờ duyệt.');
+            }
+            if ((string)$slip['maNhanVienThuKho'] === $staffId) {
+                throw new \RuntimeException('Bạn không được tự duyệt phiếu xuất do chính mình lập.');
+            }
+
+            $details = static::all(
+                'SELECT ct.maChiTietPhieuXuat, ct.maLoHang, ct.maViTri, ct.soLuongXuat,
+                        ct.heSoQuyDoiApDung, l.ngayHetHan, l.trangThaiQC, l.trangThaiVongDoi
+                   FROM ChiTietPhieuXuatKho ct
+                   JOIN LoHang l ON l.maLoHang = ct.maLoHang
+                  WHERE ct.maPhieuXuat = ?
+                  ORDER BY ct.maChiTietPhieuXuat',
+                [$maPhieuXuat]
+            );
+            if (!$details) {
+                throw new \RuntimeException('Phiếu xuất không có dòng chi tiết nào.');
+            }
+
+            foreach ($details as $d) {
+                $ton = static::one(
+                    'SELECT t.soLuongTon, t.soLuongCachLy, kv.maKho
+                       FROM TonKho t
+                       JOIN ViTriLuuTru v ON v.maViTri = t.maViTri
+                       JOIN KhuVuc kv ON kv.maKhuVuc = v.maKhuVuc
+                      WHERE t.maLoHang = ? AND t.maViTri = ?
+                      FOR UPDATE',
+                    [$d['maLoHang'], $d['maViTri']]
+                );
+                if (!$ton) {
+                    throw new \RuntimeException('Không tìm thấy tồn kho của lô ' . $d['maLoHang'] . ' tại vị trí đã chọn.');
+                }
+                if ((string)$ton['maKho'] !== (string)$slip['maKho']) {
+                    throw new \RuntimeException('Lô ' . $d['maLoHang'] . ' không thuộc kho của phiếu xuất.');
+                }
+                if ((string)$d['ngayHetHan'] < date('Y-m-d')) {
+                    throw new \RuntimeException('Lô ' . $d['maLoHang'] . ' đã hết hạn, không được xuất.');
+                }
+                if ((string)$d['trangThaiQC'] !== 'Đã đạt chuẩn') {
+                    throw new \RuntimeException('Lô ' . $d['maLoHang'] . ' chưa đạt kiểm tra chất lượng.');
+                }
+                if (in_array((string)$d['trangThaiVongDoi'], ['Đang cách ly', 'Đã xuất hết', 'Đã thanh lý', 'Đã tiêu hủy'], true)) {
+                    throw new \RuntimeException('Lô ' . $d['maLoHang'] . ' không còn ở trạng thái được phép xuất.');
+                }
+
+                $qtyKg = round((float)$d['soLuongXuat'] * (float)$d['heSoQuyDoiApDung'], 6);
+                $avail = round((float)$ton['soLuongTon'] - (float)$ton['soLuongCachLy'], 6);
+                if ($qtyKg <= 0 || $qtyKg > $avail + 0.000001) {
+                    throw new \RuntimeException('Tồn khả dụng của lô ' . $d['maLoHang'] . ' không đủ (còn ' . $avail . ' kg).');
+                }
+
+                $after = round((float)$ton['soLuongTon'] - $qtyKg, 6);
+                $affected = static::exec(
+                    'UPDATE TonKho SET soLuongTon = ?, ngayCapNhatCuoi = NOW()
+                      WHERE maLoHang = ? AND maViTri = ? AND soLuongTon - soLuongCachLy >= ?',
+                    [$after, $d['maLoHang'], $d['maViTri'], $qtyKg]
+                );
+                if ($affected !== 1) {
+                    throw new \RuntimeException('Tồn kho của lô ' . $d['maLoHang'] . ' đã thay đổi, vui lòng thử lại.');
+                }
+
+                static::exec(
+                    'INSERT INTO LichSuBienDongTonKho
+                        (maBienDong, maLoHang, maViTri, loaiGiaoDich, soLuongBienDong,
+                         soLuongTonTruoc, soLuongTonSau, maChungTuLienQuan, maNhanVienThucHien, ghiChu)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [
+                        self::nextLedgerCode(), $d['maLoHang'], $d['maViTri'], 'Xuất kho',
+                        -1 * $qtyKg, (float)$ton['soLuongTon'], $after, $maPhieuXuat, $staffId,
+                        'Xuất kho theo phiếu ' . $maPhieuXuat . ' (duyệt bởi Ban giám đốc)',
+                    ]
+                );
+            }
+
+            $affected = static::exec(
+                'UPDATE PhieuXuatKho
+                    SET trangThai = ?, ngayXuatKho = NOW(), maNhanVienDuyet = ?, ngayDuyet = NOW()
+                  WHERE maPhieuXuat = ? AND trangThai = ?',
+                [self::STATUS_DONE, $staffId, $maPhieuXuat, self::STATUS_PENDING]
+            );
+            if ($affected !== 1) {
+                throw new \RuntimeException('Phiếu xuất đã được xử lý bởi người khác, vui lòng tải lại trang.');
+            }
+
+            $affected = static::exec(
+                'UPDATE PhieuYeuCauXuatKho SET trangThai = ? WHERE maYeuCauXuat = ? AND trangThai = ?',
+                [PhieuYeuCauXuatKho::STATUS_EXPORTED, (string)$slip['maYeuCauXuat'], PhieuYeuCauXuatKho::STATUS_APPROVED]
+            );
+            if ($affected !== 1) {
+                throw new \RuntimeException('Không cập nhật được trạng thái yêu cầu xuất kho.');
+            }
+
+            static::exec(
+                'UPDATE ChiTietYeuCauXuatKho SET soLuongDaGiu = 0, soLuongThucXuat = soLuongYeuCau
+                  WHERE maYeuCauXuat = ?',
+                [(string)$slip['maYeuCauXuat']]
+            );
+        });
+    }
+
+    /** Ban giám đốc từ chối phiếu xuất đang chờ duyệt (không trừ tồn). */
+    public static function rejectDraft(string $maPhieuXuat, string $staffId, string $reason): void
+    {
+        $reason = trim($reason);
+        if ($reason === '') {
+            throw new \RuntimeException('Vui lòng nhập lý do từ chối phiếu xuất.');
+        }
+
+        static::transaction(function () use ($maPhieuXuat, $staffId, $reason) {
+            $slip = static::one(
+                'SELECT * FROM PhieuXuatKho WHERE maPhieuXuat = ? FOR UPDATE',
+                [$maPhieuXuat]
+            );
+            if (!$slip) {
+                throw new \RuntimeException('Không tìm thấy phiếu xuất kho ' . $maPhieuXuat . '.');
+            }
+            if ($slip['trangThai'] !== self::STATUS_PENDING) {
+                throw new \RuntimeException('Chỉ từ chối được phiếu xuất đang ở trạng thái Chờ duyệt.');
+            }
+            if ((string)$slip['maNhanVienThuKho'] === $staffId) {
+                throw new \RuntimeException('Bạn không được tự xử lý phiếu xuất do chính mình lập.');
+            }
+
+            $note = trim(((string)($slip['ghiChu'] ?? '')) . "\nTừ chối: " . $reason);
+            $affected = static::exec(
+                'UPDATE PhieuXuatKho SET trangThai = ?, maNhanVienDuyet = ?, ngayDuyet = NOW(), ghiChu = ?
+                  WHERE maPhieuXuat = ? AND trangThai = ?',
+                [self::STATUS_CANCELLED, $staffId, mb_substr($note, 0, 255), $maPhieuXuat, self::STATUS_PENDING]
+            );
+            if ($affected !== 1) {
+                throw new \RuntimeException('Phiếu xuất đã được xử lý bởi người khác, vui lòng tải lại trang.');
+            }
+        });
+    }
+
     public static function nextCode(): string
     {
         $prefix = 'PXK' . date('ymd');
@@ -453,8 +799,8 @@ class PhieuXuatKho extends Model
     private static function eligibleRows(string $maHangHoa, ?string $maKho = null): array
     {
         $sql =
-            'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu,
-                    (t.soLuongTon - t.soLuongDaGiu) AS khaDungKg,
+            'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
+                    (t.soLuongTon - t.soLuongCachLy) AS khaDungKg,
                     l.ngayHetHan, l.maHangHoa, l.trangThaiQC, l.trangThaiVongDoi,
                     v.tenViTri, kv.tenKhuVuc, kv.maKho, k.tenKho
              FROM TonKho t
@@ -463,7 +809,7 @@ class PhieuXuatKho extends Model
              JOIN KhuVuc kv ON kv.maKhuVuc = v.maKhuVuc
              JOIN Kho k ON k.maKho = kv.maKho
              WHERE l.maHangHoa = ?
-               AND (t.soLuongTon - t.soLuongDaGiu) > 0.000001
+               AND (t.soLuongTon - t.soLuongCachLy) > 0.000001
                AND l.ngayHetHan >= CURDATE()
                AND l.trangThaiQC = ?
                AND l.trangThaiVongDoi NOT IN (?, ?, ?, ?)';

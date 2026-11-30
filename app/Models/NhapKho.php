@@ -74,7 +74,7 @@ class NhapKho extends Model
         if ($lo['trangThaiQC'] !== 'Đã đạt chuẩn') throw new DomainException('Lô hàng chưa được xác nhận đạt chất lượng.');
         $kho = static::khoPhuTrach($maNhanVien, $khoa);
         $hh = static::one('SELECT * FROM HangHoa WHERE maHangHoa = ?' . static::khoa($khoa), [$lo['maHangHoa']]);
-        if (!$hh || !in_array($hh['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm'], true) || ($kho['loaiKho'] !== 'Tổng hợp' && $kho['loaiKho'] !== $hh['loaiHangHoa'])) {
+        if (!$hh || !in_array($hh['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia'], true) || !in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$hh['loaiHangHoa']), true)) {
             throw new DomainException('Lô hàng không thuộc phạm vi kho bạn phụ trách.');
         }
         $daNhap = static::one("SELECT ct.maChiTietPhieuNhap FROM ChiTietPhieuNhapKho ct INNER JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho WHERE ct.maLoHang = ? AND pn.trangThai <> 'Đã hủy' LIMIT 1" . static::khoa($khoa), [$maLoHang]);

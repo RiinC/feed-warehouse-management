@@ -13,6 +13,22 @@ use Core\Model;
  */
 class HangHoa extends Model
 {
+    /**
+     * Loại kho tương thích với từng nhóm hàng.
+     * Nghiệp vụ đã xác nhận: Bán thành phẩm lưu tại **kho nguyên liệu** (không tạo kho BTP riêng).
+     */
+    public static function khoTuongThich(string $loaiHangHoa): array
+    {
+        $map = [
+            'Nguyên liệu'    => ['Nguyên liệu', 'Tổng hợp'],
+            'Bán thành phẩm' => ['Nguyên liệu', 'Tổng hợp'],
+            'Thành phẩm'     => ['Thành phẩm', 'Tổng hợp'],
+            'Bao bì'         => ['Bao bì', 'Tổng hợp'],
+            'Phụ gia'        => ['Phụ gia', 'Tổng hợp'],
+        ];
+        return $map[$loaiHangHoa] ?? ['Tổng hợp'];
+    }
+
     public const TT_DANG_DUNG = 'Đang kinh doanh';
     public const TT_NGUNG = 'Đã ngừng sử dụng';
 

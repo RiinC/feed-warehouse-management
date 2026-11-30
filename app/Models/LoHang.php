@@ -40,7 +40,7 @@ class LoHang extends Model
                 GROUP BY maLoHang
             ) bb ON bb.maLoHang = lh.maLoHang
             WHERE lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
         ";
     }
 
@@ -126,7 +126,7 @@ class LoHang extends Model
             INNER JOIN HangHoa hh ON (tc.loaiHangHoa = hh.loaiHangHoa OR tc.loaiHangHoa = 'Chung')
             INNER JOIN LoHang lh ON lh.maHangHoa = hh.maHangHoa
             WHERE lh.maLoHang = ? AND lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
             ORDER BY tc.maTieuChi ASC
         ", [$maLoHang]);
     }
@@ -172,7 +172,7 @@ class LoHang extends Model
             INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
             LEFT JOIN PhieuTiepNhan ptn ON lh.maPhieuTiepNhan = ptn.maPhieuTiepNhan
             WHERE lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND EXISTS (SELECT 1 FROM BienBanKiemDinhChatLuong bb
                     WHERE bb.maLoHang = lh.maLoHang AND bb.trangThai = 'Chờ duyệt')
                 AND $dieuKienPhanQuyen
@@ -248,7 +248,7 @@ class LoHang extends Model
             INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
             WHERE bb.maLoHang = ? AND bb.trangThai = 'Chờ duyệt'
                 AND lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND $dieuKienPhanQuyen
             ORDER BY bb.ngayKiemDinh DESC, bb.maBienBan DESC
         ", [$maLoHang, $maNhanVienDuyet]);
@@ -268,7 +268,7 @@ class LoHang extends Model
             INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
             WHERE bb.maLoHang = ? AND bb.maBienBan = ? AND bb.trangThai = 'Chờ duyệt'
                 AND lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND $dieuKienPhanQuyen
             LIMIT 1
         ", [$maLoHang, $maBienBan, $maNhanVienDuyet]);
@@ -290,7 +290,7 @@ class LoHang extends Model
             INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
             WHERE bb.maLoHang = ? AND bb.maBienBan = ? AND bb.trangThai = 'Chờ duyệt'
                 AND lh.trangThaiQC = 'Chờ kiểm tra'
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND $dieuKienPhanQuyen
             ORDER BY tc.maTieuChi ASC, kq.maKetQuaKiemTra ASC
         ", [$maLoHang, $maBienBan, $maNhanVienDuyet]);
@@ -331,7 +331,7 @@ class LoHang extends Model
             WHERE nv.vaiTro = 'Nhân viên kho' AND nv.trangThai = 'Đang làm việc'
                 AND k.trangThai = 'Đang hoạt động'
                 AND (k.loaiKho = hh.loaiHangHoa OR k.loaiKho = 'Tổng hợp')
-                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm')
+                AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND lh.trangThaiQC = 'Đã đạt chuẩn'
                 AND lh.trangThaiVongDoi = 'Đã tạo'
                 AND ptn.trangThai NOT IN ('Đã hủy', 'Đã từ chối tiếp nhận')
@@ -603,7 +603,7 @@ class LoHang extends Model
         }
         $posScope = $maKho !== null ? ' AND k.maKho = ?' : '';
         $row['viTriChiTiet'] = static::all(
-            "SELECT tk.maViTri, vt.tenViTri, kv.tenKhuVuc, k.tenKho, tk.soLuongTon, tk.soLuongDaGiu
+            "SELECT tk.maViTri, vt.tenViTri, kv.tenKhuVuc, k.tenKho, tk.soLuongTon, tk.soLuongDaGiu, tk.soLuongCachLy
              FROM TonKho tk
              JOIN ViTriLuuTru vt ON vt.maViTri = tk.maViTri
              JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc

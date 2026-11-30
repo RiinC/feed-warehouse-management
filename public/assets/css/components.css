@@ -297,3 +297,32 @@ tr.selectable-row.selected td { background: #eaf2ff; }
 /* Chữ mờ gợi ý (placeholder) ở các ô cần nhập */
 input::placeholder, textarea::placeholder { color: #9aa4b2; opacity: 1; font-weight: 400; }
 input:disabled, textarea:disabled { cursor: not-allowed; }
+
+/* =====================================================================
+   Thành phần dùng chung bổ sung (đồng bộ UI toàn hệ thống)
+   - .inline-form : form thao tác nhanh trong ô bảng (trước đây chỉ có ở 2 trang)
+   - .text-muted  : bí danh của .muted (dùng thống nhất ở mọi module)
+   - .result-summary : dòng "Hiển thị x–y trong tổng số N bản ghi"
+   - .cell-actions: căn thao tác trong bảng
+   ===================================================================== */
+.inline-form { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0; }
+.inline-form input[type="text"], .inline-form input[type="number"], .inline-form input[type="date"], .inline-form select {
+    padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font: inherit; font-size: 13px;
+}
+.inline-form button { white-space: nowrap; }
+.cell-actions .inline-form { justify-content: flex-end; }
+.text-muted { color: var(--muted); }
+.result-summary { margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+
+/* KPI tổng quan (G-04) */
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 8px 0 14px; }
+.kpi-card { border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; background: #fff; }
+.kpi-label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.kpi-value { font-size: 22px; font-weight: 700; }
+.badge-warn-text { color: var(--warning); }
+.badge-danger-text { color: var(--danger); }
+@media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .kpi-grid { grid-template-columns: 1fr; } }
+table .cell-actions { white-space: nowrap; }
+table .cell-actions .btn + .btn { margin-left: 4px; }
+

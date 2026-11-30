@@ -162,6 +162,12 @@ class PhieuDieuChinhTonKho extends Model
                         'UPDATE HangBatThuong SET trangThai = ? WHERE maHangBatThuong = ? AND trangThai IN (?, ?)',
                         [HangBatThuong::TT_DA_XU_LY, $pa['maHangBatThuong'], HangBatThuong::TT_CACH_LY, HangBatThuong::TT_DANG_XU_LY]
                     );
+                    // D-23/Q4: hạ cấp chất lượng -> giải phóng phần đang cách ly (tồn không đổi).
+                    static::exec(
+                        'UPDATE TonKho SET soLuongCachLy = GREATEST(0, soLuongCachLy - ?), ngayCapNhatCuoi = NOW()
+                          WHERE maLoHang = ? AND maViTri = ?',
+                        [$soLuong, $maLo, $maViTri]
+                    );
                     return null;
                 }
                 $delta = -$soLuong;
@@ -171,7 +177,7 @@ class PhieuDieuChinhTonKho extends Model
             // Khoá dòng tồn của (lô, vị trí) để kiểm tra và cập nhật nguyên tử.
             $ton = static::one('SELECT * FROM TonKho WHERE maLoHang = ? AND maViTri = ? FOR UPDATE', [$maLo, $maViTri]);
             $truoc = $ton ? (float)$ton['soLuongTon'] : 0.0;
-            $daGiu = $ton ? (float)$ton['soLuongDaGiu'] : 0.0;
+            $daGiu = $ton ? (float)$ton['soLuongCachLy'] : 0.0;
             if ($soSach !== null && abs($truoc - $soSach) > 0.000001) {
                 throw new \RuntimeException(
                     'Tồn sổ sách hiện tại (' . self::qty($truoc) . ') đã khác số liệu lúc kiểm kê (' . self::qty($soSach)
@@ -182,14 +188,25 @@ class PhieuDieuChinhTonKho extends Model
             if ($sau < 0) {
                 throw new \RuntimeException('Không đủ tồn để giảm ' . self::qty(abs($delta)) . ' (hiện còn ' . self::qty($truoc) . ').');
             }
-            if ($sau < $daGiu) {
-                throw new \RuntimeException('Không thể giảm: ' . self::qty($daGiu) . ' đang được giữ cho đơn hàng chưa xuất.');
+            // D-23/Q4: trả NCC/tiêu hủy hàng bất thường -> giảm cả tồn và phần cách ly tương ứng.
+            $cachLyMoi = $daGiu;
+            if ($delta < 0 && $pa['maHangBatThuong'] !== null) {
+                $cachLyMoi = max(0.0, $daGiu - abs($delta));
+            }
+            if ($cachLyMoi > $sau) {
+                $cachLyMoi = $sau;
+            }
+            if ($sau < $cachLyMoi) {
+                throw new \RuntimeException('Không thể giảm: ' . self::qty($cachLyMoi) . ' đang được cách ly chờ xử lý.');
             }
 
             self::markExecuted($maPhuongAn);
 
             if ($ton) {
-                static::exec('UPDATE TonKho SET soLuongTon = ? WHERE maTonKho = ?', [$sau, $ton['maTonKho']]);
+                static::exec(
+                    'UPDATE TonKho SET soLuongTon = ?, soLuongCachLy = ?, ngayCapNhatCuoi = NOW() WHERE maTonKho = ?',
+                    [$sau, $cachLyMoi, $ton['maTonKho']]
+                );
             } else {
                 static::exec('INSERT INTO TonKho (maLoHang, maViTri, soLuongTon) VALUES (?, ?, ?)', [$maLo, $maViTri, $sau]);
             }

@@ -28,10 +28,23 @@ $user = current_user();
             <button type="button" class="icon-btn" id="sidebarToggle" aria-label="Mở/đóng menu"><?= icon('menu', 20) ?></button>
             <div class="topbar-title"><?= e(config('name')) ?> &middot; <?= e(config('tagline')) ?></div>
             <div class="topbar-user">
+                <?php if (!empty($khoLamViecOptions) && count($khoLamViecOptions) > 1): ?>
+                    <form method="post" action="<?= e(route('tai-khoan/kho-lam-viec')) ?>" class="topbar-kho">
+                        <?= csrf_field() ?>
+                        <label for="khoLamViec" class="muted">Kho làm việc</label>
+                        <select id="khoLamViec" name="maKho" onchange="this.form.submit()">
+                            <?php foreach ($khoLamViecOptions as $k): ?>
+                                <option value="<?= e((string)$k['maKho']) ?>" <?= ((string)($khoLamViec ?? '')) === (string)$k['maKho'] ? 'selected' : '' ?>>
+                                    <?= e((string)$k['maKho'] . ' — ' . (string)$k['tenKho']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </form>
+                <?php endif; ?>
                 <?php partial('layouts/notification-bell', ['unread' => $unread, 'items' => $recentNotifications]); ?>
                 <img class="avatar" src="<?= e(asset('images/avatar-default.png')) ?>" alt="">
                 <div class="topbar-user-info">
-                    <b><?= e($user['hoTen'] ?? '') ?></b>
+                    <b><a href="<?= e(route('ca-nhan')) ?>" title="Trang cá nhân"><?= e($user['hoTen'] ?? '') ?></a></b>
                     <small><?= e(ROLE_LABELS[$user['role'] ?? ''] ?? '') ?></small>
                 </div>
                 <form method="post" action="<?= e(route('logout')) ?>" class="logout-form">
