@@ -159,6 +159,17 @@ $router->post('vi-tri-luu-tru/stop', [ViTriLuuTruController::class, 'stop'], 'vi
 
 // ---- xuat-kho ----
 $router->get('xuat-kho/yeu-cau', [XuatKhoController::class, 'requests'], 'xuat-kho', 'view');
+$router->get('xuat-kho/yeu-cau/create', [XuatKhoController::class, 'createRequest'], 'xuat-kho', 'request');
+$router->post('xuat-kho/yeu-cau/store', [XuatKhoController::class, 'storeRequest'], 'xuat-kho', 'request');
+$router->get('xuat-kho/yeu-cau/edit', [XuatKhoController::class, 'editRequest'], 'xuat-kho', 'request');
+$router->post('xuat-kho/yeu-cau/update', [XuatKhoController::class, 'updateRequest'], 'xuat-kho', 'request');
+$router->get('xuat-kho/yeu-cau/detail', [XuatKhoController::class, 'detailRequest'], 'xuat-kho', 'view');
+$router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
+$router->post('xuat-kho/yeu-cau/approve/save', [XuatKhoController::class, 'saveApproval'], 'xuat-kho', 'approve');
+$router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
+$router->post('xuat-kho/fefo/accept', [XuatKhoController::class, 'acceptFefo'], 'xuat-kho', 'fefo');
+$router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
+$router->post('xuat-kho/phieu-xuat/store', [XuatKhoController::class, 'storeIssue'], 'xuat-kho', 'issue');
 
 // =====================================================================================
 // CHỜ TRIỂN KHAI — các route thao tác/trang con (đã gỡ khỏi Sidebar, chưa đăng ký)

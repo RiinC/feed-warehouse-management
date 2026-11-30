@@ -36,6 +36,7 @@
 .field input.input-readonly { background: #f3f5f8; color: var(--text, #1f2937); font-weight: 600; cursor: default; }
 .field input.input-readonly:focus { outline: none; border-color: var(--line); }
 .filter-actions { display: flex; gap: 8px; }
+.filter-actions { display: flex; gap: 8px; flex-wrap: nowrap; }
 .filter-card { padding-bottom: 14px; }
 
 /* Bảng */
