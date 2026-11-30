@@ -1,4 +1,20 @@
-## Danh sách migration
+## ⚡ Cài đặt nhanh (khuyến nghị)
+
+Chạy **một lần** file gộp sau khi đã import `schema.sql` + `seed_data.sql`:
+
+```bat
+c:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8 feed_wms < database\migrations\00_TAT_CA_MIGRATIONS.sql
+```
+
+`00_TAT_CA_MIGRATIONS.sql` chứa **toàn bộ 14 migration (01 → 14)** theo đúng thứ tự, kèm tiêu đề từng phần để truy vết.
+Các file `20261130_01 … _14.sql` **vẫn được giữ** cho mục đích tra cứu/lịch sử; khi đã chạy file gộp thì **không chạy lại** các file lẻ (tránh lỗi `Duplicate`).
+
+Thứ tự cài đặt chuẩn: **schema.sql → seed_data.sql → 00_TAT_CA_MIGRATIONS.sql**.
+
+
+## Danh sách migration (giữ để truy vết)
+
+
 
 | # | Tệp | Nội dung | Trạng thái |
 |---|---|---|---|

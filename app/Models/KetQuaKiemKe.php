@@ -104,12 +104,32 @@ class KetQuaKiemKe extends Model
                     $curSoSach = (float)$cur['soLuongSoSach'];
                     $out['updated']++;
                 } else {
-                    // Lần đầu ghi nhận dòng này: Lấy số lượng sổ sách từ TonKho tại thời điểm ghi
-                    $tk = static::one(
-                        'SELECT soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? LIMIT 1',
-                        [$maLoHang, $maViTri]
+                    // F-03: số liệu sổ sách lấy từ ảnh chụp tại thời điểm lập biên bản.
+                    // Nếu biên bản cũ chưa có ảnh chụp, chụp ngay trước khi ghi nhận dòng đầu tiên.
+                    $curSoSach = null;
+                    $snap = static::one(
+                        'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
+                         WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
+                        [$ma, $maLoHang, $maViTri]
                     );
-                    $curSoSach = $tk ? (float)$tk['soLuongTon'] : $rawSoSach;
+                    if (!$snap) {
+                        BienBanKiemKe::captureSnapshot($ma);
+                        $snap = static::one(
+                            'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
+                             WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
+                            [$ma, $maLoHang, $maViTri]
+                        );
+                    }
+                    if ($snap) {
+                        $curSoSach = (float)$snap['soLuongTon'];
+                    } else {
+                        // Lô phát sinh ngoài ảnh chụp (hàng ngoài sổ): lấy tồn hiện tại, cuối cùng mới dùng số nhập tay
+                        $tk = static::one(
+                            'SELECT soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? LIMIT 1',
+                            [$maLoHang, $maViTri]
+                        );
+                        $curSoSach = $tk ? (float)$tk['soLuongTon'] : $rawSoSach;
+                    }
 
                     $kqCode = MaChungTu::next('KetQuaKiemKe');
                     static::exec(

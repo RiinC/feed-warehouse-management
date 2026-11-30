@@ -148,7 +148,7 @@ class BienBanKiemKe extends Model
              LEFT JOIN ViTriLuuTru vt_b ON vt_b.maViTri = b.maViTri
              JOIN NhanVien nv ON nv.maNhanVien = b.maNhanVienTruongDoan"
             . $whereList . '
-             ORDER BY (CASE WHEN b.trangThai = "Đang xử lý" THEN 0 WHEN b.trangThai = "Chờ xử lý" THEN 1 ELSE 2 END),
+             ORDER BY (CASE WHEN b.trangThai IN ("Đang xử lý", "Đang kiểm kê") THEN 0 WHEN b.trangThai = "Chờ xử lý" THEN 1 ELSE 2 END),
                       b.ngayBatDau DESC, b.maBienBanKiemKe DESC
              LIMIT ? OFFSET ?',
             array_merge($paramsList, [$perPage, max(0, ($page - 1) * $perPage)])
@@ -166,7 +166,7 @@ class BienBanKiemKe extends Model
 
         $r = static::one(
             "SELECT COUNT(*) AS tong,
-                    SUM(CASE WHEN b.trangThai = 'Đang xử lý' THEN 1 ELSE 0 END) AS dangKiem,
+                    SUM(CASE WHEN b.trangThai IN ('Đang xử lý', 'Đang kiểm kê') THEN 1 ELSE 0 END) AS dangKiem,
                     SUM(CASE WHEN b.trangThai = 'Chờ xử lý' THEN 1 ELSE 0 END) AS choKiem,
                     SUM(CASE WHEN b.trangThai = 'Từ chối' THEN 1 ELSE 0 END) AS biTraLai,
                     SUM(CASE WHEN b.trangThai = 'Hoàn tất' THEN 1 ELSE 0 END) AS hoanThanh,
@@ -361,6 +361,40 @@ class BienBanKiemKe extends Model
      * - ngayKetThuc: NULL
      * Không thêm bảng hoặc cột ngoài feed_wms.
      */
+    /**
+     * F-03 — Chụp ảnh tồn kho tại thời điểm lập biên bản (SnapshotTonKhoKiemKe).
+     * Mục đích: số liệu sổ sách dùng để đối chiếu kiểm kê phải là số liệu GỐC,
+     * không bị thay đổi bởi các phiếu nhập/xuất phát sinh trong lúc kiểm đếm.
+     * - Không chụp lại nếu biên bản đã có kết quả kiểm đếm (trừ khi $force = true và chưa có kết quả).
+     */
+    public static function captureSnapshot(string $ma, bool $force = false): void
+    {
+        $daCoKQ = (int)(static::one('SELECT COUNT(*) AS c FROM KetQuaKiemKe WHERE maBienBanKiemKe = ?', [$ma])['c'] ?? 0);
+        if ($daCoKQ > 0) {
+            return;
+        }
+
+        $daCoSnap = (int)(static::one('SELECT COUNT(*) AS c FROM SnapshotTonKhoKiemKe WHERE maBienBanKiemKe = ?', [$ma])['c'] ?? 0);
+        if ($daCoSnap > 0 && !$force) {
+            return;
+        }
+
+        if ($force) {
+            static::exec('DELETE FROM SnapshotTonKhoKiemKe WHERE maBienBanKiemKe = ?', [$ma]);
+        }
+
+        static::exec(
+            "INSERT INTO SnapshotTonKhoKiemKe (maBienBanKiemKe, maLoHang, maViTri, soLuongTon, soLuongDaGiu)
+             SELECT b.maBienBanKiemKe, tk.maLoHang, tk.maViTri, tk.soLuongTon, tk.soLuongDaGiu
+             FROM BienBanKiemKe b
+             JOIN KhuVuc kv ON kv.maKho = b.maKho AND (b.maKhuVuc IS NULL OR kv.maKhuVuc = b.maKhuVuc)
+             JOIN ViTriLuuTru vt ON vt.maKhuVuc = kv.maKhuVuc AND (b.maViTri IS NULL OR vt.maViTri = b.maViTri)
+             JOIN TonKho tk ON tk.maViTri = vt.maViTri
+             WHERE b.maBienBanKiemKe = ? AND tk.soLuongTon > 0",
+            [$ma]
+        );
+    }
+
     public static function create(array $d, string $maNhanVienLap): string
     {
         $maKho = trim((string)($d['maKho'] ?? ''));
@@ -498,6 +532,9 @@ class BienBanKiemKe extends Model
                 ]
             );
 
+            // F-03: chụp ảnh tồn kho ngay khi lập biên bản để số liệu sổ sách không bị lệch về sau
+            self::captureSnapshot($ma);
+
             return $ma;
         });
     }
@@ -607,6 +644,9 @@ class BienBanKiemKe extends Model
                     $ma
                 ]
             );
+
+            // F-03: phạm vi thay đổi → chụp lại ảnh chụp tồn kho (chỉ khi chưa có kết quả kiểm đếm)
+            self::captureSnapshot($ma, true);
         });
     }
 
@@ -779,7 +819,7 @@ class BienBanKiemKe extends Model
         $rows = static::all(
             "SELECT b.maBienBanKiemKe, b.maKho, k.tenKho, b.ngayBatDau, b.loaiKiemKe
              FROM BienBanKiemKe b JOIN Kho k ON k.maKho = b.maKho
-             WHERE b.trangThai IN ('Đang xử lý', 'Chờ xử lý')
+             WHERE b.trangThai IN ('Đang xử lý', 'Đang kiểm kê', 'Chờ xử lý')
              ORDER BY b.ngayBatDau DESC"
         );
         $out = [];

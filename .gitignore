@@ -1,0 +1,17 @@
+# ---------------------------------------------------------------
+# FeedWare — tệp không đưa vào kho mã nguồn
+# ---------------------------------------------------------------
+
+# Sao lưu CSDL / archive cục bộ (chỉ dùng để khôi phục trên máy dev)
+/database/backups/
+
+# Tệp script tạm ở thư mục gốc (dọn dẹp thủ công, không commit)
+/_*.php
+/_*.sql
+/_*.txt
+
+# Bộ kiểm thử cũ bằng Python (đã archive vào database/backups)
+/tests/
+
+# Ghi đè cấu hình cục bộ
+/config/*.local.php

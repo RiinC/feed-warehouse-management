@@ -27,6 +27,10 @@ c:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 feed_wms < 
 
 ## 3. Cập nhật CSDL đang chạy (migration)
 
+**Cài đặt mới (khuyến nghị):** `schema.sql` → `seed_data.sql` → **`00_TAT_CA_MIGRATIONS.sql`** (file gộp 14 migration, chạy **một lần**).
+
+**CSDL đang chạy:** sao lưu trước, sau đó chạy migration còn thiếu theo thứ tự (hoặc dùng file gộp nếu chưa áp dụng migration nào):
+
 Chạy **đúng thứ tự** trong `database/migrations/` (xem `database/migrations/README.md`):
 
 ```bat
