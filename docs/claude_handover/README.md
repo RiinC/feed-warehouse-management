@@ -13,11 +13,15 @@ Bộ tài liệu này giúp một Agent/Developer mới hiểu FeedWare **mà kh
 7. `USE_CASE_IMPLEMENTATION_MAP.md`, `KNOWN_ISSUES_AND_TECHNICAL_DEBT.md`.
 8. `DEPLOYMENT_AND_ENVIRONMENT.md`, `TEST_DATA_AND_DEMO_GUIDE.md`.
 
+## Nếu bạn nhận được MASTER PROMPT review
+Đọc `MASTER_PROMPT_V2.md` trong cùng thư mục — đó là **bản prompt review đã hiệu chỉnh theo dự án thực tế**
+(môi trường, baseline số liệu, module thật, quy tắc migration + regenerate `00_TAT_CA_MIGRATIONS.sql`, quy tắc fallback khi không có trình duyệt).
+
 ## Tóm tắt dự án
 - WMS nội bộ 1 nhà máy, **nhiều kho** (Nguyên liệu/Thành phẩm/Phụ gia/Bao bì/Tổng hợp/Hàng lỗi).
 - PHP thuần MVC tự xây (`public/`, `app/`, `core/`, `config/`, `routes/`), MariaDB, mysqli prepared.
-- 21 Controller · 30 Model · 58 GET + 57 POST route · 43 bảng · 14 migration · 21 tài liệu `docs/`.
-- Trạng thái: **READY WITH LIMITATIONS** (nghiệp vụ đạt, tồn kho 0 lệch; còn F-03/F-05, UI/POST chưa kiểm thử).
+- 20 Controller · 30 Model · 66 GET + 66 POST route · 43 bảng · 14 migration (+ `00_TAT_CA_MIGRATIONS.sql`) · 21 tài liệu `docs/`.
+- Trạng thái: **READY WITH LIMITATIONS** (nghiệp vụ đạt, tồn kho 0 lệch; còn F-05 dữ liệu demo, F-06 UI/POST chưa kiểm thử).
 
 ## Bất biến quan trọng nhất
-`TonKho.soLuongTon` của mỗi (lô, vị trí) **luôn bằng tổng bút toán** `LichSuBienDongTonKho` cùng cặp khóa (hiện 0 lệch). Khả dụng = `soLuongTon − soLuongCachLy`. Sổ cái **append-only** (trigger chặn UPDATE/DELETE) — muốn điều chỉnh phải tạo bút toán mới, không sửa lịch sử.
+`TonKho.soLuongTon` của mỗi (lô, vị trí) **luôn bằng tổng bút toán** `LichSuBienDongTonKho` cùng cặp khóa (hiện 0 lệch). Khả dụng = `soLuongTon − soLuongDaGiu − soLuongCachLy`. Sổ cái **append-only** (trigger chặn UPDATE/DELETE) — muốn điều chỉnh phải tạo bút toán mới, không sửa lịch sử.

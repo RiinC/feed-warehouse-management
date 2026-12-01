@@ -92,6 +92,12 @@ $canShowReconcileBtn = $canReconcile && $coChenhLech && !$daLuuDoiChieu;
             </a>
         <?php endif; ?>
 
+        <?php if (can('kiem-ke', 'discrepancy') && $coChenhLech): ?>
+            <a class="btn" href="<?= e(route('kiem-ke/handle-discrepancy', ['ma' => $bb['maBienBanKiemKe']])) ?>" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #7c3aed; color: #ffffff; text-decoration: none; font-size: 13.5px; font-weight: 600; border: none;">
+                Xử lý chênh lệch
+            </a>
+        <?php endif; ?>
+
         <!-- Nút Từ chối (màu đỏ) & Xác nhận (màu xanh lá) cho Quản lý kho, bỏ icon -->
         <?php if ($canReview): ?>
             <button type="button" class="btn" onclick="confirmReturn('<?= e($bb['maBienBanKiemKe']) ?>')" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: none; background: #dc2626; color: #ffffff; font-size: 13.5px; font-weight: 600; cursor: pointer;">

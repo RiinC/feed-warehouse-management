@@ -19,6 +19,14 @@ $isAdmin = current_role() === ROLE_ADMIN;
 <div class="page-actions xk-detail-actions">
     <a class="btn btn-ghost" href="<?= e(route('xuat-kho/yeu-cau')) ?>">Quay lại danh sách</a>
 
+    <?php if (in_array($status, [\App\Models\PhieuYeuCauXuatKho::STATUS_PENDING, \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED], true) && !$hasSlip && can('xuat-kho', 'cancel')): ?>
+        <form method='post' action='<?= e(route('xuat-kho/yeu-cau/cancel')) ?>' style='display:inline'>
+            <?= csrf_field() ?>
+            <input type='hidden' name='maYeuCauXuat' value='<?= e($id) ?>'>
+            <button type='submit' class='btn btn-danger'>Hủy yêu cầu</button>
+        </form>
+    <?php endif; ?>
+
     <?php if ($status === \App\Models\PhieuYeuCauXuatKho::STATUS_PENDING
         && can('xuat-kho', 'request')
         && ($isAdmin || (string)$request['maNhanVienLap'] === $meId)): ?>

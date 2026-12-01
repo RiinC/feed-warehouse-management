@@ -36,3 +36,32 @@ Kiểm tra lại 4 trang nêu ở U-01: **tất cả đã ẩn bộ lọc "Kho" 
 | `lo-hang/index.php`, `xuat-kho/yeu-cau/index.php` | không còn control `maKho` (đã tinh giản ở Batch 16) |
 
 ⇒ U-01/R-03: **RESOLVED (verified)**.
+
+## Cập nhật 01/12/2026 — V0.0 (chi tiết: `FINAL_PRODUCT_REVIEW_REPORT.md`)
+
+| Mã | Trạng thái |
+|---|---|
+| F-06 | **ĐÃ KIỂM THỬ** bằng Edge headless + curl: 465 lượt tải 0 lỗi JS; POST thật & đồng thời đã chạy (xem báo cáo) |
+| V-01…V-10 | **ĐÃ SỬA** (POST 500 ở Tài khoản/Cá nhân/Tiếp nhận; FEFO 500; phạm vi kho kiểm kê; mảng đầu vào; log lỗi; UI nhỏ) |
+| F-05 | **Ghi nhận, không sửa** — 5 YCXK 2 phiếu hợp lệ; 3 YCXK bất thường (2611169901, 2611080008, 2611090006) không dùng khi demo |
+| F4b, F3, F10 | **ĐÃ SỬA 01/12/2026** theo quy trình chủ dự án chốt: BGĐ duyệt phương án kiểm kê; phân bổ lô → nhập kho chính thức; QL kho lập phiếu xuất (xem `APPROVAL_WORKFLOW.md`) |
+| F6, F1, F8 | **MỞ (Medium)** · F2, F7, F9: Low |
+
+## Cap nhat 01/12/2026 - xu ly 6 nhom ton dong
+- R-06 (F6): KetQuaKiemKe::save chan (lo, vi tri) ngoai pham vi bien ban qua BienBanKiemKe::positionInScope(); so so sach chi lay tu SnapshotTonKhoKiemKe; bo fallback TonKho. DA SUA + kiem chung (trong pham vi=true, ngoai=false).
+- R-02 (F2): DieuChuyen tinh kha dung = ton - daGiu - cachLy (3 cho). DA SUA.
+- R-07 (F7): form_token kiem ke chi danh dau sau khi luu thanh cong. DA SUA.
+- R-09 (F9): ma phieu nhap + ma bien dong dung MaChungTu::next. DA SUA.
+- R-10: migration 20261201_15 (truong doan dung kho, huy PNK2611060001, tao BBKK2612010001 co snapshot 50 dong); 00_TAT_CA_MIGRATIONS.sql da regenerate (15 file). DA CHAY + kiem chung: 106 dong, 282505.5 kg, cach ly 436, 0 vi pham.
+- CON MO: R-01 (YCXK kha dung theo kho + huy YCXK Da duyet), R-08 (hang bat thuong tu choi thay vi kep), R-11 (CSS: kiem-ke dung he cukcuk-* rieng; xuat-kho thieu filter-row/table-wrap nhu cac trang khac).
+
+### Cap nhat tiep 01/12/2026
+- R-01: DA SUA phan du lieu: checkAvailableInTransaction(lines, maKho) + validate() tinh kha dung theo kho va tru soLuongDaGiu; them ViTriLuuTru::belongsToKho(); helper currentStaffKho()/availableKgForKho(). Kiem chung: HH05000001 toan he thong 27457 kg nhung kho K010001 = 0 kg (truoc day van lap YCXK duoc).
+- R-01b: CHUA LAM - he thong CHUA co ham huy YCXK nao (chi co approve/reject). Can: PhieuYeuCauXuatKho::cancel() + XuatKhoController::cancelRequest() + route POST + nut Huy o trang chi tiet, giai phong soLuongDaGiu va DeXuatLoHang.
+- R-08: DA SUA - insertManualItem tu choi khi soLuong > (ton - cachLy); giu quy tac chan trung theo (lo, vi tri, loai) vi cachLy da cong don nen khong the vuot ton.
+- R-11: CHUA LAM - da do nguyen nhan: kiem-ke dung he class cukcuk-* (create 50, index 31, edit 18 lan; module khac 0); xuat-kho thieu table-wrap/filter-row so voi nhap-kho/ton-kho.
+
+- R-01b: DA SUA - bo sung chuc nang huy YCXK: PhieuYeuCauXuatKho::cancel(), XuatKhoController::cancelRequest(), route POST xuat-kho/yeu-cau/cancel, quyen xuat-kho.cancel (manager, warehouse), nut Huy o trang chi tiet. Chan khi da co phieu xuat; giai phong giu cho FEFO (DeXuatLoHang -> Da huy, TonKho.soLuongDaGiu giam). Con lai: R-11 (CSS).
+- Don goi phat hanh: da xoa database/import_install.bat va VERSION. Giu FEEDWARE_V0.0_INSTALL.sql + build_install.php (cong cu sinh file cai dat).
+
+- R-11: DA XU LY (01/12/2026) - (1) outbound.css: them khoi override dong bo header/o padding/border bang theo components.css (design system chung) va @media print an sidebar/header/nut khi in phieu xuat; (2) inventory.css: them cau CSS cho 22 class cukcuk-* dung trong kiem-ke (cukcuk-card, cukcuk-create-top-grid, cukcuk-clean-tab-bar, cukcuk-tab-item, cukcuk-input-control, cukcuk-pagination-footer, cukcuk-static-*, cukcuk-field-label); KHONG dong vao cukcuk-modal-* vi da co style cuc bo va JS dieu khien. Kiem chung: outbound.css 142/142 braces, inventory.css 92/92 braces - khong vo cu phap. Con lai: can xem truc quan tren trinh duyet (F-06).

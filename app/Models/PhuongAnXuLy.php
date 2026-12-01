@@ -59,6 +59,27 @@ class PhuongAnXuLy extends Model
     }
 
     /** Hàng đợi phương án của một biên bản kiểm kê (mọi trạng thái, mới nhất trước). */
+    /** Dòng chênh lệch có thuộc biên bản kiểm kê này không? (chặn ghép tham số chéo kho) */
+    public static function discrepancyInBienBan(string $maChenhLech, string $maBienBan): bool
+    {
+        return (bool)static::one(
+            'SELECT 1 FROM ChenhLechKiemKe c JOIN KetQuaKiemKe q ON q.maKetQuaKiemKe = c.maKetQuaKiemKe
+             WHERE c.maChenhLech = ? AND q.maBienBanKiemKe = ? LIMIT 1',
+            [$maChenhLech, $maBienBan]
+        );
+    }
+
+    /** Phương án (gắn với chênh lệch kiểm kê) có thuộc biên bản kiểm kê này không? */
+    public static function inBienBan(string $maPhuongAn, string $maBienBan): bool
+    {
+        return (bool)static::one(
+            'SELECT 1 FROM PhuongAnXuLy p JOIN ChenhLechKiemKe c ON c.maChenhLech = p.maChenhLech
+             JOIN KetQuaKiemKe q ON q.maKetQuaKiemKe = c.maKetQuaKiemKe
+             WHERE p.maPhuongAn = ? AND q.maBienBanKiemKe = ? LIMIT 1',
+            [$maPhuongAn, $maBienBan]
+        );
+    }
+
     public static function byBienBan(string $maBienBan): array
     {
         return static::all(

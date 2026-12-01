@@ -109,3 +109,11 @@ Ký hiệu: `V` xem, `C` tạo, `E` sửa, `S` ngừng sử dụng, `A` duyệt,
 > **Trạng thái triển khai (Batch 3A):** quy tắc admin view-only đã được hiện thực tập trung tại `core/Permission.php` (admin chỉ `view`, `inventory`, `history`); chưa sửa `config/permissions.php`. Các mục 3B (phạm vi kho YCXK/QC/chứng từ) chưa triển khai vì cần migration.
 
 
+
+## Cập nhật 01/12/2026 (chủ dự án chốt)
+
+- `kiem-ke/propose` (đề xuất phương án): Quản lý kho, Nhân viên kho (trưởng đoàn của biên bản).
+- `kiem-ke/approve`, `kiem-ke/reject` (phê duyệt phương án): **chỉ Ban giám đốc** (trước đây là Quản lý kho). Ban giám đốc được `view` module kiểm kê.
+- `kiem-ke/handle-discrepancy` (xem): QL kho, NV kho, BGĐ (`discrepancy`). `kiem-ke/execute` (thi hành): Quản lý kho.
+- `xuat-kho/fefo`, `xuat-kho/phieu-xuat` (lập phiếu): **chỉ Quản lý kho**; Nhân viên kho chỉ lập yêu cầu xuất. Phiếu do QL lập → BGĐ duyệt (`issue-approve`).
+- `gan-lo-hang/cancel` (hủy phân bổ chờ nhập kho): quyền `gan-lo-hang.assign` (Nhân viên kho).

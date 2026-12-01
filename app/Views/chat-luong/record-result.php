@@ -30,7 +30,7 @@ $coQuyenXoa = !$chiDoc && $coQuyenSua && $coQuyenXoa;
 if ($maBienBan === '' && !empty($danhSachBienBan)) {
     $canChonBienBan = true;
 }
-$baseUrl = '/feed-warehouse-management/public';
+$baseUrl = base_url();
 $indexUrl = $baseUrl . '/chat-luong';
 $recordUrl = $baseUrl . '/chat-luong/record-result';
 $deleteUrl = $baseUrl . '/chat-luong/delete-result';

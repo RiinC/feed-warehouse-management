@@ -209,7 +209,7 @@ class DieuChuyenController extends Controller
         $d = $this->draft();
         if (empty($d['maViTriNguon']) || empty($d['maViTriDich'])) { $this->flash('warning', 'Vui lòng chọn đủ vị trí nguồn và vị trí đích.'); $this->redirect('dieu-chuyen/create/source'); return; }
         $src = TonKho::findRow((string)$d['maLoHang'], (string)$d['maViTriNguon']);
-        $avail = $src ? ((float)$src['soLuongTon'] - (float)$src['soLuongDaGiu']) : 0;
+        $avail = $src ? max(0.0, (float)$src['soLuongTon'] - (float)$src['soLuongDaGiu'] - (float)$src['soLuongCachLy']) : 0;
         $destQ = ViTriLuuTru::quantities((string)$d['maViTriDich']);
         $dv = ViTriLuuTru::find((string)$d['maViTriDich']);
         $destCon = $dv ? ((float)$dv['sucChuaToiDa'] - $destQ['daDung']) : 0;
@@ -226,7 +226,7 @@ class DieuChuyenController extends Controller
         $qty = parse_qty(Request::post('soLuong'), false, 2);
         $reason = trim((string)Request::post('lyDoDieuChuyen'));
         $src = TonKho::findRow((string)$d['maLoHang'], (string)$d['maViTriNguon']);
-        $avail = $src ? ((float)$src['soLuongTon'] - (float)$src['soLuongDaGiu']) : 0;
+        $avail = $src ? max(0.0, (float)$src['soLuongTon'] - (float)$src['soLuongDaGiu'] - (float)$src['soLuongCachLy']) : 0;
         $destQ = ViTriLuuTru::quantities((string)$d['maViTriDich']);
         $dv = ViTriLuuTru::find((string)$d['maViTriDich']);
         $destCon = $dv ? ((float)$dv['sucChuaToiDa'] - $destQ['daDung']) : 0;
@@ -307,7 +307,7 @@ class DieuChuyenController extends Controller
             return;
         }
         $stock = TonKho::findRow((string)$p['maLoHang'], (string)$p['maViTriNguon']);
-        $avail = $stock ? ((float)$stock['soLuongTon'] - (float)$stock['soLuongDaGiu']) : 0;
+        $avail = $stock ? max(0.0, (float)$stock['soLuongTon'] - (float)$stock['soLuongDaGiu'] - (float)$stock['soLuongCachLy']) : 0;
         $destQ = ViTriLuuTru::quantities((string)$p['maViTriDich']);
         $destCon = (float)$p['sucChuaDich'] - $destQ['daDung'];
         $this->render('dieu-chuyen/detail', [

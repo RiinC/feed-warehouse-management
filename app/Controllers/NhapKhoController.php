@@ -249,12 +249,14 @@ class NhapKhoController extends Controller
             if (!$lo) throw new DomainException('Lô hàng đã được nhập kho hoặc không còn đủ điều kiện nhập kho.');
             $kho = LoHang::layKhoPhuTrachUC10($nv);
             if (!$kho) throw new DomainException('Không xác định được kho phụ trách.');
-            $viTri = NhapKho::layDanhSachViTriUC10($nv);
+            $phanBo = LoHang::pendingAllocations($ma);
             $chungTu = LoHang::layChungTuLienQuanUC10($ma, $nv);
             if (!$chungTu || count($chungTu['danhSachBienBanDat']) !== 1 || count($chungTu['danhSachYeuCauNhap']) !== 1) {
                 $loi['_chungTu'] = 'Không xác định được duy nhất bộ chứng từ nhập kho hợp lệ. Cần đối chiếu chứng từ.';
             }
-            if (!$viTri) $loi['_viTri'] = 'Kho phụ trách không còn vị trí lưu trữ phù hợp có sức chứa.';
+            $tongPb = 0.0;
+            foreach ($phanBo as $p) $tongPb += (float)$p['soLuongPhanBo'];
+            if (!$phanBo) $loi['_viTri'] = 'Lô hàng chưa được phân bổ vào vị trí lưu trữ. Hãy phân bổ tại mục "Gán lô hàng" trước, rồi quay lại nhập kho chính thức.';
             // Nếu điều kiện thay đổi sau khi kiểm tra, không hiển thị nút xác nhận cũ.
             if ($xacNhan !== null && $loi) {
                 unset($_SESSION['uc10_cho_xac_nhan'][$token]);
@@ -262,9 +264,8 @@ class NhapKhoController extends Controller
                 $token = '';
             }
             $this->render('nhap-kho/create', [
-                'loHang'=>$lo, 'khoPhuTrach'=>$kho, 'danhSachViTri'=>$viTri,
+                'loHang'=>$lo, 'khoPhuTrach'=>$kho, 'phanBo'=>$phanBo, 'tongPhanBoKg'=>$tongPb,
                 'chungTuLienQuan'=>$chungTu, 'maNhanVien'=>$nv,
-                'maViTri'=>$nhap['maViTri'] ?? '',
                 'soLuongNhap'=>$nhap['soLuongNhap'] ?? (string)$lo['soLuongTiepNhan'],
                 'ghiChu'=>$nhap['ghiChu'] ?? '', 'loi'=>$loi,
                 'choXacNhan'=>$xacNhan !== null, 'duLieuXacNhan'=>$xacNhan,
@@ -334,7 +335,7 @@ class NhapKhoController extends Controller
             return;
         }
         try {
-            $kq = NhapKho::lapPhieuNhapKhoUC10($ma, $nv, $n['maViTri'], $n['soLuongNhap'], $n['ghiChu'], $p['duLieu']);
+            $kq = NhapKho::lapPhieuNhapKhoUC10($ma, $nv, $n['soLuongNhap'], $n['ghiChu'], $p['duLieu']);
             if (($kq['thanhCong'] ?? false) !== true) throw new DomainException('Không thể lập phiếu nhập kho.');
             $this->flash('success', 'Lập phiếu nhập kho thành công. Mã phiếu: ' . $kq['maPhieuNhapKho']);
             $this->redirect('nhap-kho');
@@ -354,19 +355,16 @@ class NhapKhoController extends Controller
             $this->redirect('nhap-kho');
             return;
         }
-        $vt = $this->thamSoUC10($_POST, 'maViTri');
         $sl = $this->thamSoUC10($_POST, 'soLuongNhap');
         $gc = $this->thamSoUC10($_POST, 'ghiChu');
-        $n = ['maLoHang'=>$ma,'maViTri'=>$vt ?? '', 'soLuongNhap'=>$sl ?? '', 'ghiChu'=>$gc ?? ''];
+        $n = ['maLoHang'=>$ma, 'soLuongNhap'=>$sl ?? '', 'ghiChu'=>$gc ?? ''];
         $loi = [];
-        if ($vt === null || $vt === '') $loi['maViTri'] = 'Vui lòng chọn vị trí lưu trữ.';
-        elseif (!preg_match('/^VT[0-9]{12}$/D', $vt)) $loi['maViTri'] = 'Mã vị trí lưu trữ không hợp lệ.';
         if ($sl === null || $sl === '') $loi['soLuongNhap'] = 'Vui lòng nhập số lượng nhập.';
         elseif (!is_numeric($sl) || !is_finite((float)$sl) || (float)$sl <= 0) $loi['soLuongNhap'] = 'Số lượng nhập không hợp lệ.';
         if ($gc === null || !mb_check_encoding($gc, 'UTF-8') || mb_strlen($gc,'UTF-8') > 255 || strpos($gc,"\0") !== false) $loi['ghiChu'] = 'Ghi chú không hợp lệ hoặc vượt quá 255 ký tự.';
         if ($loi) { $this->renderFormUC10($nv, $ma, $n, $loi); return; }
         try {
-            $d = NhapKho::kiemTraNhapKhoUC10($ma, $nv, $vt, $sl, $gc);
+            $d = NhapKho::kiemTraNhapKhoUC10($ma, $nv, $sl, $gc);
             $token = $this->taoPhienUC10($nv, $n, $d);
             $this->renderFormUC10($nv, $ma, $n, [], $d, $token);
         } catch (DomainException $e) {

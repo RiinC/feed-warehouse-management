@@ -37,12 +37,24 @@ return [
         'view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_DIRECTOR],
         'request' => [ROLE_WAREHOUSE, ROLE_MANAGER],
         'approve' => [ROLE_MANAGER],
+        'cancel' => [ROLE_MANAGER, ROLE_WAREHOUSE],
         'approve-director' => [ROLE_DIRECTOR],
-        'fefo' => [ROLE_WAREHOUSE],
-        'issue' => [ROLE_WAREHOUSE, ROLE_MANAGER],
+        // Chốt 01/12/2026: Nhân viên kho lập YÊU CẦU xuất; Quản lý kho chọn lô theo FEFO và lập PHIẾU xuất (chờ Ban giám đốc duyệt).
+        'fefo' => [ROLE_MANAGER],
+        'issue' => [ROLE_MANAGER],
         'issue-approve' => [ROLE_DIRECTOR]
     ],
-    'kiem-ke' => ['view' => [ROLE_MANAGER, ROLE_INVENTORY, ROLE_WAREHOUSE], 'create' => [ROLE_MANAGER], 'record' => [ROLE_INVENTORY, ROLE_WAREHOUSE], 'reconcile' => [ROLE_MANAGER], 'handle' => [ROLE_MANAGER]],
+    // UC27 (chốt 01/12/2026): Nhân viên kho / Quản lý kho ĐỀ XUẤT phương án; Ban giám đốc PHÊ DUYỆT; Quản lý kho THI HÀNH sau khi được duyệt.
+    'kiem-ke' => [
+        'view' => [ROLE_MANAGER, ROLE_INVENTORY, ROLE_WAREHOUSE, ROLE_DIRECTOR],
+        'create' => [ROLE_MANAGER],
+        'record' => [ROLE_INVENTORY, ROLE_WAREHOUSE],
+        'reconcile' => [ROLE_MANAGER],
+        'handle' => [ROLE_MANAGER],                                  // trả lại/xác nhận/hủy biên bản, thi hành phương án đã duyệt
+        'propose' => [ROLE_MANAGER, ROLE_WAREHOUSE],                 // đề xuất phương án xử lý chênh lệch
+        'approve' => [ROLE_DIRECTOR],                                // phê duyệt / từ chối phương án
+        'discrepancy' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_DIRECTOR], // xem trang xử lý chênh lệch
+    ],
     'hang-bat-thuong' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR], 'record' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY], 'scan' => [ROLE_MANAGER, ROLE_INVENTORY], 'propose' => [ROLE_MANAGER, ROLE_INVENTORY], 'handle' => [ROLE_DIRECTOR], 'execute' => [ROLE_MANAGER]],
     'ton-kho' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR]],
     // UC30 - Xem, gửi và tiếp nhận báo cáo tồn kho

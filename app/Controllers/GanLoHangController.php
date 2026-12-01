@@ -39,6 +39,28 @@ class GanLoHangController extends Controller
         ]);
     }
 
+    /** POST gan-lo-hang/cancel — hủy dòng phân bổ chờ nhập kho (chưa nhập kho chính thức). */
+    public function cancel(): void
+    {
+        $scope = $this->warehouseScope();
+        if ($scope === null || $scope === '') {
+            $this->flash('error', 'Tài khoản của bạn chưa được phân công kho.');
+            $this->redirect('dashboard');
+            return;
+        }
+        $id = $this->postString('maLuuKho');
+        try {
+            if ($id === '' || !ctype_digit($id)) {
+                throw new \RuntimeException('Dòng phân bổ không hợp lệ.');
+            }
+            $r = LuuKho::cancelPending((int)$id, $scope);
+            $this->flash('success', 'Đã hủy phân bổ ' . fmt_number($r['soLuong'], 2) . ' kg của lô ' . $r['maLoHang'] . ' tại vị trí ' . $r['maViTri'] . '.');
+        } catch (\RuntimeException $ex) {
+            $this->flash('error', $ex->getMessage());
+        }
+        $this->redirect('gan-lo-hang');
+    }
+
     /** POST gan-lo-hang/assign */
     public function assign(): void
     {
@@ -63,7 +85,8 @@ class GanLoHangController extends Controller
         }
         try {
             $r = LuuKho::assign($data, Auth::staffId());
-            $this->flash('success', 'Đã gán ' . fmt_number($r['soLuong'], 2) . ' kg của lô ' . $r['maLoHang'] . ' vào vị trí ' . $r['maViTri'] . '.');
+            $this->flash('success', 'Đã gán ' . fmt_number($r['soLuong'], 2) . ' kg của lô ' . $r['maLoHang'] . ' vào vị trí ' . $r['maViTri'] . '.'
+                . (!empty($r['choNhapKho']) ? ' Phần phân bổ này chờ nhập kho chính thức (mục Nhập kho); tồn kho chưa thay đổi.' : ''));
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
         }

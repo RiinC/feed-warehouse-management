@@ -1,6 +1,25 @@
 # CHANGELOG — FEEDWARE
 
 Ghi nhận thay đổi mã nguồn/CSDL/tài liệu theo từng batch. Không ghi đè lịch sử; mỗi batch một mục.
+## [V0.0] — 01/12/2026 — First Stable Release (review sản phẩm + đóng gói)
+
+### Sửa lỗi (phát hiện khi kiểm thử HTTP thật bằng curl + Edge headless)
+- **HIGH** `core/Controller.php`: thêm `getString()/postString()` — trước đó mọi POST của Tài khoản/Nhân viên/Phân công, Trang cá nhân, Tiếp nhận (chỉ định kho) trả HTTP 500.
+- **HIGH** `ThongKeController`: `bao-cao/han-su-dung` (FEFO) luôn 500.
+- **HIGH** `KiemKeController`: chặn ghép tham số chéo kho khi đề xuất/duyệt/thi hành/đối chiếu.
+- **HIGH** 10 view (bao-cao, chat-luong, nhap-kho) hardcode `/feed-warehouse-management/public` → dùng `base_url()`.
+- **MEDIUM** `Request` bỏ qua mảng khi cần chuỗi; ẩn nút dẫn tới 403; log lỗi `[FeedWare]` + trang "Lỗi hệ thống"; `search-form` chịu mảng.
+- **LOW** dọn code chết (`BaoCaoController::expiryFefo`, placeholder), comment route cũ; UI Tồn kho/FEFO.
+
+### Quy trình chốt 01/12/2026 (thay đổi nghiệp vụ có chủ ý)
+- Kiểm kê UC27: đề xuất (QL/NV kho) → **BGĐ duyệt** → QL kho thi hành; thông báo.
+- Nhập kho: QC → **phân bổ vị trí trước** (`LuuKho` chờ nhập, `gan-lo-hang/cancel`) → nhập kho chính thức tại các vị trí đã phân bổ.
+- Xuất kho: `fefo`/`issue` chỉ Quản lý kho; phiếu xuất luôn chờ BGĐ duyệt.
+
+### Đóng gói V0.0
+- `database/build_install.php` → `database/FEEDWARE_V0.0_INSTALL.sql` (một file cài đặt) và `00_TAT_CA_MIGRATIONS.sql`; `docs/QUICK_START_V0.0.md`, `import_install.bat`, `VERSION`.
+- Yêu cầu PHP ≥ 8.0, MariaDB 10.4+/MySQL 8.0.16+. Không đổi lược đồ CSDL, không đổi dữ liệu CSDL đang chạy.
+
 ## [Batch 3D] — 30/11/2026 — Phê duyệt 2 cấp & phạm vi kho YCXK
 ## [Batch 17] — 30/11/2026 — Sửa 3 lỗi HIGH sau nghiệm thu (F-01, F-02, F-04)
 

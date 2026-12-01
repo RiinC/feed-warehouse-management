@@ -3,14 +3,14 @@
 $e = static fn($v): string => htmlspecialchars(is_scalar($v) ? (string)$v : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $num = static fn($v): string => is_numeric($v) ? rtrim(rtrim(number_format((float)$v, 6, ',', '.'), '0'), ',') : '—';
 $date = static fn($v): string => !empty($v) && strtotime((string)$v) !== false ? date('d/m/Y H:i', strtotime((string)$v)) : '—';
-$base = '/feed-warehouse-management/public/nhap-kho';
+$base = base_url() . '/nhap-kho';
 $url = $base . '/create';
 $loHang = $loHang ?? null;
 $khoPhuTrach = $khoPhuTrach ?? [];
-$danhSachViTri = $danhSachViTri ?? [];
+$phanBo = $phanBo ?? [];
+$tongPhanBoKg = (float)($tongPhanBoKg ?? 0);
 $chungTuLienQuan = $chungTuLienQuan ?? [];
 $loi = $loi ?? [];
-$maViTri = $maViTri ?? '';
 $soLuongNhap = $soLuongNhap ?? '';
 $ghiChu = $ghiChu ?? '';
 $duLieuXacNhan = $duLieuXacNhan ?? null;
@@ -26,7 +26,7 @@ $duChungTu = !empty($chungTuLienQuan['maPhieuTiepNhan']) && count($bb) === 1 && 
     && (!empty($chungTuLienQuan['maPhieuGiao']) xor !empty($chungTuLienQuan['maXuong']));
 $dvt = $loHang['donViTinh'] ?? '';
 $heSo = $dvt === 'kg' ? 1 : (float)($loHang['heSoQuyDoi'] ?? 0);
-$duocLuu = $duChungTu && !empty($danhSachViTri) && $heSo > 0 && can('nhap-kho', 'create');
+$duocLuu = $duChungTu && !empty($phanBo) && $heSo > 0 && can('nhap-kho', 'create');
 $fields = [
     'Mã lô hàng' => $loHang['maLoHang'],
     'Tên lô hàng' => $loHang['tenLoHang'] ?? '',
@@ -102,16 +102,22 @@ $fields = [
         </div>
         <div class="filter-grid uc10-top-align uc10-entry-row">
             <div class="field"><label for="soLuongNhap">Số lượng thực nhập (<?= $e($dvt) ?>) *</label><input id="soLuongNhap" name="soLuongNhap" type="number" min="0" max="<?= $e(json_encode((float)$loHang['soLuongTiepNhan'])) ?>" step="any" required value="<?= $e($soLuongNhap) ?>"><small class="muted">Tối đa <?= $e($num($loHang['soLuongTiepNhan'])) ?> <?= $e($dvt) ?>.</small></div>
-            <div class="field"><label for="maViTri">Vị trí lưu trữ *</label><select id="maViTri" name="maViTri" required>
-                <option value="">-- Chọn vị trí lưu trữ --</option>
-                <?php $found = false; foreach ($danhSachViTri as $vt): $selected = $maViTri === $vt['maViTri']; $found = $found || $selected; ?>
-                <option value="<?= $e($vt['maViTri']) ?>" data-cap="<?= $e($vt['sucChuaConLai']) ?>" <?= $selected ? 'selected' : '' ?>><?= $e($vt['tenViTri'].' (còn '.$num($vt['sucChuaConLai']).' kg)') ?></option>
-                <?php endforeach; if ($maViTri !== '' && !$found): ?><option selected disabled value="">Vị trí đã chọn không còn khả dụng</option><?php endif; ?>
-            </select></div>
         </div>
+        <div class="card-head" style="margin-top:12px"><strong>Vị trí đã phân bổ</strong>
+            <a class="btn btn-sm" href="<?= $e(route('gan-lo-hang', ['q' => $loHang['maLoHang']])) ?>">Phân bổ lô vào vị trí</a></div>
+        <?php if (empty($phanBo)): ?>
+            <div class="alert alert-warning" style="display:block">Lô hàng chưa được phân bổ vào vị trí lưu trữ. Hãy phân bổ tại mục <strong>Gán lô hàng</strong> trước, rồi quay lại nhập kho chính thức.</div>
+        <?php else: ?>
+            <div class="table-wrap"><table class="table"><thead><tr><th>Vị trí</th><th>Khu vực</th><th class="num">Số lượng phân bổ (kg)</th></tr></thead><tbody>
+            <?php foreach ($phanBo as $p): ?>
+                <tr><td><?= $e($p['tenViTri']) ?> <span class="muted"><?= $e($p['maViTri']) ?></span></td><td><?= $e($p['tenKhuVuc']) ?></td><td class="num"><?= $e($num($p['soLuongPhanBo'])) ?></td></tr>
+            <?php endforeach; ?>
+            <tr><td colspan="2"><strong>Tổng đã phân bổ</strong></td><td class="num"><strong><?= $e($num($tongPhanBoKg)) ?></strong></td></tr>
+            </tbody></table></div>
+        <?php endif; ?>
         <div class="alert" style="display:block;margin-top:12px" id="uc10-capacity" role="status" aria-live="polite">
             <div>Khối lượng thực nhập: <strong id="uc10-kg">—</strong></div>
-            <div>Sức chứa còn lại: <strong id="uc10-free">—</strong></div>
+            <div>Tổng đã phân bổ vị trí: <strong id="uc10-free"><?= $e($num($tongPhanBoKg)) ?> kg</strong></div>
             <div id="uc10-cap-message" style="margin-top:6px"></div>
         </div>
         <div class="field"><label for="ghiChu">Ghi chú (bắt buộc nếu nhập thiếu)</label><textarea id="ghiChu" name="ghiChu" rows="3" maxlength="255" placeholder="Nhập ghi chú nếu có"><?= $e($ghiChu) ?></textarea></div>
@@ -128,20 +134,19 @@ $fields = [
 </form>
 <script>
 (function(){
- const qty=document.getElementById('soLuongNhap'), pos=document.getElementById('maViTri'), note=document.getElementById('ghiChu');
+ const qty=document.getElementById('soLuongNhap'), note=document.getElementById('ghiChu'), allocated=<?= json_encode($tongPhanBoKg) ?>;
  const factor=<?= json_encode($heSo, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR) ?>, max=<?= json_encode((float)$loHang['soLuongTiepNhan'], JSON_PARTIAL_OUTPUT_ON_ERROR) ?>;
  const fmt=n=>n.toLocaleString('vi-VN',{maximumFractionDigits:6})+' kg';
  function update(){
-  const n=qty.valueAsNumber, kg=n*factor, opt=pos.options[pos.selectedIndex], raw=opt?.dataset.cap, free=raw===undefined?NaN:Number(raw);
+  const n=qty.valueAsNumber, kg=n*factor;
   document.getElementById('uc10-kg').textContent=Number.isFinite(kg)&&kg>0?fmt(kg):'—';
-  document.getElementById('uc10-free').textContent=Number.isFinite(free)?fmt(free):'—';
   note.required=Number.isFinite(n)&&n>0&&n<max;
   const msg=document.getElementById('uc10-cap-message');
   let warning='';
   if(Number.isFinite(n)&&n<=0) warning='Số lượng nhập không hợp lệ';
   else if(n>max) warning='Số lượng nhập vượt quá số lượng được phép nhập';
-  else if(Number.isFinite(free)&&kg>free) warning='Vị trí không đủ sức chứa. Vui lòng chọn vị trí khác trong kho.';
-  msg.textContent=warning || (Number.isFinite(free)&&kg>0?'Vị trí đủ sức chứa theo dữ liệu đang hiển thị.':'');
+  else if(Number.isFinite(kg)&&kg>0&&Math.abs(kg-allocated)>0.0005) warning='Số lượng nhập phải bằng tổng đã phân bổ vị trí ('+fmt(allocated)+'). Hãy điều chỉnh phân bổ tại "Gán lô hàng" hoặc đổi số lượng nhập.';
+  msg.textContent=warning || (Number.isFinite(kg)&&kg>0?'Số lượng nhập khớp với phân bổ vị trí.':'');
   msg.style.color=warning?'#dc2626':'#15803d';
  }
  function limitQuantity(){
@@ -153,7 +158,6 @@ $fields = [
  }
  qty.addEventListener('input',limitQuantity);
  qty.addEventListener('change',limitQuantity);
- pos.addEventListener('change',update);
  limitQuantity();
 })();
 </script>
@@ -166,12 +170,10 @@ $fields = [
         'Mã lô hàng'=>$d['maLoHang'] ?? '', 'Tên lô hàng'=>$d['tenLoHang'] ?? '',
         'Nhân viên lập phiếu'=>$d['hoTenNhanVien'] ?? '—',
         'Kho nhập'=>$d['tenKho'] ?? '—',
-        'Vị trí lưu trữ'=>($d['maViTri'] ?? '').' - '.($d['tenViTri'] ?? ''),
+        'Vị trí lưu trữ (phân bổ)'=>implode('; ', array_map(fn($p)=>($p['tenViTri'] ?? '').' ('.$num($p['soLuongKg'] ?? 0).' kg)', (array)($d['phanBo'] ?? []))),
         'Số lượng tiếp nhận'=>$num($d['soLuongTiepNhan'] ?? null).' '.($d['donViTinh'] ?? ''),
         'Số lượng thực nhập'=>$num($d['soLuongNhap'] ?? null).' '.($d['donViTinh'] ?? ''),
         'Khối lượng chuẩn'=>$num($d['soLuongChuanKg'] ?? null).' kg',
-        'Sức chứa còn lại trước nhập'=>$num($d['sucChuaConLai'] ?? null).' kg',
-        'Sức chứa dự kiến sau nhập'=>$num((float)($d['sucChuaConLai'] ?? 0)-(float)($d['soLuongChuanKg'] ?? 0)).' kg',
         'Phiếu tiếp nhận'=>$d['maPhieuTiepNhan'] ?? '', 'Phiếu giao NCC'=>$d['maPhieuGiao'] ?? '', 'Mã xưởng sản xuất'=>$d['maXuong'] ?? '',
         'Biên bản kiểm định'=>$d['maBienBan'] ?? '', 'Phiếu yêu cầu nhập kho'=>$d['maYeuCauNhap'] ?? ''
     ]; foreach ($summary as $label=>$value): ?>

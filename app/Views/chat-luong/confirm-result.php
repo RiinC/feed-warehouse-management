@@ -29,7 +29,7 @@ $maXacNhan = $maXacNhan ?? '';
 $huongXuLyDuKien = $huongXuLyDuKien ?? '';
 $loi = $loi ?? [];
 
-$baseUrl = '/feed-warehouse-management/public';
+$baseUrl = base_url();
 $confirmUrl = $baseUrl . '/chat-luong/confirm-result';
 $e = static function ($value): string {
     return htmlspecialchars(is_scalar($value) ? (string)$value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

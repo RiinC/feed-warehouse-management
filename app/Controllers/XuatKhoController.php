@@ -209,6 +209,9 @@ class XuatKhoController extends Controller
     }
 
     /** UC21 — Trang xem/phê duyệt của Quản lý kho; không có id thì hiện danh sách chờ duyệt. */
+    /** R-01b: hủy yêu cầu xuất kho (POST xuat-kho/yeu-cau/cancel). */
+    public function cancelRequest(): void { if (!can('xuat-kho', 'cancel')) { $this->forbidden('Bạn không có quyền hủy yêu cầu xuất kho.'); } $id = trim((string)Request::post('maYeuCauXuat')); if ($id === '') { $this->flash('error', 'Thiếu mã yêu cầu xuất kho.'); redirect('xuat-kho/yeu-cau'); return; } try { PhieuYeuCauXuatKho::cancel($id, Auth::staffId(), trim((string)Request::post('lyDoHuy')), $this->requestScope()); $this->flash('success', 'Đã hủy yêu cầu xuất kho ' . $id . '.'); } catch (\RuntimeException $ex) { $this->flash('error', $ex->getMessage()); } redirect('xuat-kho/yeu-cau/detail?ma=' . rawurlencode($id)); }
+
     public function approveRequest(): void
     {
         $this->renderApprovalPage(false);
@@ -491,7 +494,7 @@ class XuatKhoController extends Controller
         $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
         $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
         if (!$this->acceptedFefoFor($id, $proposal)) {
-            $this->flash('warning', 'Nhân viên kho phải chấp nhận đề xuất FEFO trước khi lập phiếu xuất.');
+            $this->flash('warning', 'Quản lý kho phải chấp nhận đề xuất FEFO trước khi lập phiếu xuất.');
             $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
             return;
         }
@@ -541,7 +544,7 @@ class XuatKhoController extends Controller
         $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
         $accepted = $this->acceptedFefoFor($id, $proposal);
         if (!$accepted) {
-            $this->flash('warning', 'Nhân viên kho phải chấp nhận đề xuất FEFO hiện tại trước khi lập phiếu xuất.');
+            $this->flash('warning', 'Quản lý kho phải chấp nhận đề xuất FEFO hiện tại trước khi lập phiếu xuất.');
             $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
             return;
         }
@@ -555,8 +558,11 @@ class XuatKhoController extends Controller
             if (PhieuXuatKho::differsFromProposal($proposal, $allocations) && $reason === '') {
                 throw new \RuntimeException('Bạn đã chọn khác đề xuất FEFO; vui lòng ghi lý do.');
             }
-            if ($isManager) {
-                // Batch 3F: Quản lý kho lập phiếu -> chờ Ban giám đốc duyệt, chưa trừ tồn.
+            if (!$isManager) {
+                throw new \RuntimeException('Chỉ Quản lý kho được lập phiếu xuất kho (phiếu gửi Ban giám đốc phê duyệt).');
+            }
+            {
+                // Quản lý kho lập phiếu -> chờ Ban giám đốc duyệt, chưa trừ tồn.
                 $maPhieuXuat = PhieuXuatKho::issueDraft($id, $rawAlloc, Auth::staffId(), $reason, $note);
                 $this->notifySafely(function () use ($maPhieuXuat) {
                     foreach (NhanVien::activeIdsByRoles(ROLE_DIRECTOR, Auth::staffId()) as $sid) {
@@ -573,10 +579,6 @@ class XuatKhoController extends Controller
                 $this->redirect('xuat-kho/yeu-cau');
                 return;
             }
-            $maPhieuXuat = PhieuXuatKho::issue($id, $rawAlloc, Auth::staffId(), $reason, $note);
-            $this->flash('success', 'Đã lập phiếu xuất kho ' . $maPhieuXuat . ' và cập nhật tồn kho.');
-            $this->redirect('xuat-kho/yeu-cau');
-            return;
         } catch (\Throwable $ex) {
             $error = $ex instanceof \RuntimeException
                 ? $ex->getMessage()
@@ -712,18 +714,6 @@ class XuatKhoController extends Controller
     }
 
     /* ------------------------------------------------------------------ */
-
-    private function getString(string $key): string
-    {
-        $value = Request::get($key, '');
-        return is_scalar($value) ? trim((string)$value) : '';
-    }
-
-    private function postString(string $key): string
-    {
-        $value = Request::post($key, '');
-        return is_scalar($value) ? trim((string)$value) : '';
-    }
 
     /** Lỗi gửi thông báo không được làm hỏng nghiệp vụ đã commit. */
     private function notifySafely(callable $fn): void

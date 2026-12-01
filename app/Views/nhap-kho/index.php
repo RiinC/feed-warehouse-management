@@ -12,7 +12,7 @@ $trang = max(1, min($tongSoTrang, (int)($trang ?? 1)));
 $soLuongMoiTrang = max(1, (int)($soLuongMoiTrang ?? 10));
 $coQuyenLapPhieu = ($coQuyenLapPhieu ?? false) && can('nhap-kho', 'create') && $khoPhuTrach !== null;
 
-$baseUrl = '/feed-warehouse-management/public';
+$baseUrl = base_url();
 $indexUrl = $baseUrl . '/nhap-kho';
 $createUrl = $indexUrl . '/create';
 $e = static function ($value): string {
@@ -64,7 +64,7 @@ $ketThuc = $danhSachLoHang ? min($offset + count($danhSachLoHang), $tongSoLoHang
 
 <div class="card">
     <div class="card-head">
-        <strong>Danh sách lô hàng chờ nhập kho</strong>
+        <strong>Danh sách lô hàng chờ nhập kho</strong> <span class="muted">(phân bổ vị trí tại mục Gán lô hàng trước, sau đó nhập kho chính thức)</span>
         <span class="muted">Tổng số: <?= $tongSoLoHang ?> lô hàng</span>
     </div>
     <div class="table-wrap">
@@ -77,12 +77,13 @@ $ketThuc = $danhSachLoHang ? min($offset + count($danhSachLoHang), $tongSoLoHang
                     <th>Thời gian tiếp nhận</th>
                     <th>Trạng thái lô</th>
                     <th>Trạng thái chất lượng</th>
+                    <th class="num">Phân bổ vị trí (kg)</th>
                     <th class="w-actions">Thao tác</th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($danhSachLoHang)): ?>
-                    <tr><td colspan="7" class="empty-row">Không có lô hàng phù hợp.</td></tr>
+                    <tr><td colspan="8" class="empty-row">Không có lô hàng phù hợp.</td></tr>
                 <?php else: ?>
                     <?php foreach ($danhSachLoHang as $i => $lo): ?>
                         <?php
@@ -101,10 +102,13 @@ $ketThuc = $danhSachLoHang ? min($offset + count($danhSachLoHang), $tongSoLoHang
                             <td><?= $e($thoiGian) ?></td>
                             <td><span class="badge badge-warn"><?= $e($lo['trangThaiLo']) ?></span></td>
                             <td><span class="badge" style="background:#dcfce7; color:#166534;"><?= $e($lo['trangThaiChatLuong']) ?></span></td>
+                            <td class="num"><?= $e(rtrim(rtrim(number_format((float)($lo['daPhanBoKg'] ?? 0), 3, ',', '.'), '0'), ',')) ?> / <?= $e(rtrim(rtrim(number_format((float)($lo['tongKg'] ?? 0), 3, ',', '.'), '0'), ',')) ?></td>
                             <td class="w-actions">
                                 <div class="cell-actions">
-                                    <?php if ($duocNhap): ?>
-                                        <a href="<?= $e($lapPhieuUrl) ?>" class="btn btn-primary btn-sm">Lập phiếu</a>
+                                    <?php if ($duocNhap && (float)($lo['daPhanBoKg'] ?? 0) <= 0): ?>
+                                        <a href="<?= $e(route('gan-lo-hang', ['q' => $lo['maLoHang']])) ?>" class="btn btn-sm">Phân bổ vị trí</a>
+                                    <?php elseif ($duocNhap): ?>
+                                        <a href="<?= $e($lapPhieuUrl) ?>" class="btn btn-primary btn-sm">Nhập kho</a>
                                     <?php else: ?>
                                         <span class="muted">—</span>
                                     <?php endif; ?>

@@ -3,6 +3,7 @@ namespace App\Controllers;
 
 use App\Models\DanhMuc;
 use App\Models\ThongKe;
+use Core\Request;
 
 /**
  * ThongKeController — KPI tổng quan và báo cáo hạn sử dụng/FEFO (G-04).
@@ -38,9 +39,9 @@ class ThongKeController extends Controller
     {
         $scope = $this->warehouseScope();
         $filters = [
-            'maKho'        => trim((string)$this->getString('maKho')),
-            'loaiHangHoa'  => trim((string)$this->getString('loaiHangHoa')),
-            'trangThaiHan' => trim((string)$this->getString('trangThaiHan')),
+            'maKho'        => self::queryString('maKho'),
+            'loaiHangHoa'  => self::queryString('loaiHangHoa'),
+            'trangThaiHan' => self::queryString('trangThaiHan'),
         ];
 
         $report = ['rows' => [], 'thongKe' => [], 'tongDong' => 0];
@@ -68,5 +69,12 @@ class ThongKeController extends Controller
             'module'     => 'bao-cao',
             'breadcrumb' => [['Báo cáo', 'bao-cao'], ['Hạn sử dụng (FEFO)', null]],
         ]);
+    }
+
+    /** Giá trị query string dạng chuỗi (bỏ qua mảng/kiểu lạ như ?maKho[]=x). */
+    private static function queryString(string $key): string
+    {
+        $value = Request::get($key, '');
+        return is_scalar($value) ? trim((string)$value) : '';
     }
 }

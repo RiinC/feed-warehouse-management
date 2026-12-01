@@ -4,8 +4,8 @@ $canAssign = can('gan-lo-hang', 'assign');
 render_search_form(['q' => ['label' => 'Từ khóa', 'placeholder' => 'Mã lô hoặc tên hàng hóa']], $_GET);
 ?>
 <div class="card">
-    <h2>Lô đã nhập kho, chưa phân bổ đủ vị trí</h2>
-    <p class="muted small">Chọn một lô để xem trước thông tin và gán vị trí. Chỉ hiển thị lô đã đạt QC, chưa hết hạn và còn số lượng chưa gán.</p>
+    <h2>Lô chờ phân bổ vị trí</h2>
+    <p class="muted small">Quy trình: kiểm tra chất lượng (đạt) → <b>phân bổ lô vào vị trí</b> (trang này, chưa đổi tồn kho) → <b>nhập kho chính thức</b> (mục Nhập kho). Chọn một lô để gán vị trí; chỉ hiển thị lô đã đạt QC, chưa hết hạn và còn số lượng chưa gán.</p>
     <div id="lotTable">
     <?php
     render_data_table([
@@ -17,11 +17,11 @@ render_search_form(['q' => ['label' => 'Từ khóa', 'placeholder' => 'Mã lô h
         'tenHangHoa' => ['label' => 'Hàng hóa', 'class' => 'wrap'],
         'tenKho' => ['label' => 'Kho', 'class' => 'wrap'],
         'ngayHetHan' => ['label' => 'Hạn sử dụng', 'class' => 'nowrap'],
-        'daNhap' => ['label' => 'Đã nhập (kg)', 'class' => 'num nowrap'],
+        'daNhap' => ['label' => 'Tổng lượng (kg)', 'class' => 'num nowrap'],
         'daPhanBo' => ['label' => 'Đã gán (kg)', 'class' => 'num nowrap'],
         'conLai' => ['label' => 'Còn phải gán (kg)', 'class' => 'num nowrap'],
-        'viTriHienTai' => ['label' => 'Vị trí đang chứa', 'class' => 'wrap'],
-    ], $rows, ['stt' => true, 'stt_start' => max(0, ($page - 1) * $perPage), 'empty' => 'Không còn lô nào cần gán vị trí.', 'row_attrs' => fn(array $r): array => ['class' => 'selectable-row']]);
+        'viTriHienTai' => ['label' => 'Vị trí / tình trạng', 'class' => 'wrap'],
+    ], $rows, ['stt' => true, 'stt_start' => max(0, ($page - 1) * $perPage), 'empty' => 'Không có lô nào chờ phân bổ vị trí.', 'row_attrs' => fn(array $r): array => ['class' => 'selectable-row']]);
     render_pagination($page, $total, $perPage);
     ?>
     </div>
@@ -62,7 +62,7 @@ render_search_form(['q' => ['label' => 'Từ khóa', 'placeholder' => 'Mã lô h
             <div class="field"><label for="assignQty">Số lượng cần gán (kg) <span class="req">*</span></label><input id="assignQty" name="soLuong" type="text" inputmode="numeric" data-qty="positive" data-min="1" required></div>
             <div class="field"><label for="ghiChu">Ghi chú</label><input id="ghiChu" name="ghiChu" maxlength="255" placeholder="VD: Gán phần còn lại của lô"></div>
         </div>
-        <p class="muted small" id="assignHint">Chọn lô rồi chọn khu vực, vị trí để xem sức chứa còn lại. Thao tác chỉ ghi nhận phân bổ vị trí, không thay đổi tổng tồn kho của lô.</p>
+        <p class="muted small" id="assignHint">Chọn lô rồi chọn khu vực, vị trí để xem sức chứa còn lại. Với lô chưa nhập kho, thao tác chỉ ghi nhận phân bổ vị trí (chờ nhập kho chính thức), không thay đổi tồn kho; chỉ gán vào khu vực lưu trữ chính.</p>
         <button type="submit" class="btn btn-primary" data-confirm="Xác nhận gán lô vào vị trí?">Gán lô</button>
     </form>
 </div>
@@ -70,6 +70,13 @@ render_search_form(['q' => ['label' => 'Từ khóa', 'placeholder' => 'Mã lô h
 
 <div class="card">
     <h2>Lịch sử phân bổ gần đây</h2>
-    <?php render_data_table(['maLoHang' => ['label' => 'Mã lô', 'class' => 'nowrap'], 'tenHangHoa' => ['label' => 'Hàng hóa', 'class' => 'wrap'], 'maViTri' => ['label' => 'Vị trí', 'class' => 'nowrap'], 'soLuongPhanBo' => ['label' => 'Số lượng (kg)', 'class' => 'num nowrap'], 'hoTen' => ['label' => 'Người thực hiện', 'class' => 'nowrap'], 'thoiDiemPhanBo' => ['label' => 'Thời điểm', 'class' => 'nowrap'], 'ghiChu' => ['label' => 'Ghi chú', 'class' => 'wrap']], $history, ['stt' => true, 'empty' => 'Chưa có lần phân bổ nào.']); ?>
+    <?php render_data_table(['maLoHang' => ['label' => 'Mã lô', 'class' => 'nowrap'], 'tenHangHoa' => ['label' => 'Hàng hóa', 'class' => 'wrap'], 'maViTri' => ['label' => 'Vị trí', 'class' => 'nowrap'], 'soLuongPhanBo' => ['label' => 'Số lượng (kg)', 'class' => 'num nowrap'], 'hoTen' => ['label' => 'Người thực hiện', 'class' => 'nowrap'], 'thoiDiemPhanBo' => ['label' => 'Thời điểm', 'class' => 'nowrap'], 'trangThaiPb' => ['label' => 'Tình trạng', 'class' => 'nowrap', 'render' => function ($r) use ($canAssign) {
+        if ($r['maPhieuNhapKho'] !== null) { return '<span class="badge badge-success">Đã nhập kho</span>'; }
+        $h = '<span class="badge badge-warn">Chờ nhập kho</span>';
+        if ($canAssign) {
+            $h .= ' <form method="post" action="' . e(route('gan-lo-hang/cancel')) . '" style="display:inline">' . csrf_field() . '<input type="hidden" name="maLuuKho" value="' . e((string)$r['maLuuKho']) . '"><button class="btn btn-sm" type="submit" data-confirm="Hủy phân bổ này?">Hủy</button></form>';
+        }
+        return $h;
+    }], 'ghiChu' => ['label' => 'Ghi chú', 'class' => 'wrap']], $history, ['stt' => true, 'empty' => 'Chưa có lần phân bổ nào.']); ?>
 </div>
 

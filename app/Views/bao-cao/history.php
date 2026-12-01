@@ -5,7 +5,7 @@ $date = static function ($v, string $format = 'd/m/Y'): string {
     $t = is_string($v) && $v !== '' ? strtotime($v) : false;
     return $t === false ? '—' : date($format, $t);
 };
-$url = '/feed-warehouse-management/public/bao-cao';
+$url = base_url() . '/bao-cao';
 $urlTrucTiep = $url . '?tab=direct';
 $urlLichSu = $url . '/history';
 $laQuanLyKho = (bool)($laQuanLyKho ?? false);

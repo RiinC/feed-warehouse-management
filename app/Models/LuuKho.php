@@ -38,6 +38,10 @@ class LuuKho extends Model
             if (!in_array((string)$lot['trangThaiVongDoi'], ['Đã tạo', 'Mới tạo', 'Đang lưu kho', 'Sắp hết hạn'], true)) {
                 throw new \RuntimeException('Lô hàng không ở trạng thái có thể lưu trữ.');
             }
+            // Lô đã đạt QC nhưng CHƯA nhập kho: phân bổ vị trí TRƯỚC (chưa đổi tồn), nhập kho chính thức sau (UC10).
+            if (LoHang::isAwaitingAllocation($lot)) {
+                return self::assignPending($d, $lot, $staffId);
+            }
             $scope = isset($d['maKho']) && $d['maKho'] !== '' ? (string)$d['maKho'] : null;
             if ($scope !== null) {
                 $ok = static::one("SELECT 1 AS ok FROM ChiTietPhieuNhapKho c
@@ -143,6 +147,79 @@ class LuuKho extends Model
         });
     }
 
+
+    /**
+     * Phân bổ vị trí cho lô CHƯA nhập kho (đã đạt QC). Chỉ ghi sổ phân bổ (LuuKho, maPhieuNhapKho = NULL):
+     * KHÔNG đổi TonKho. Tồn kho chỉ phát sinh khi lập phiếu nhập kho chính thức (NhapKho::lapPhieuNhapKhoUC10).
+     * Gọi trong transaction của assign(), lô đã được khóa.
+     */
+    private static function assignPending(array $d, array $lot, string $staffId): array
+    {
+        $scope = isset($d['maKho']) && $d['maKho'] !== '' ? (string)$d['maKho'] : null;
+        if ($scope === null) {
+            throw new \RuntimeException('Chỉ nhân viên kho được phân bổ lô hàng vào vị trí.');
+        }
+        $hh = static::one('SELECT * FROM HangHoa WHERE maHangHoa = ?', [$lot['maHangHoa']]);
+        $kho = static::one("SELECT maKho, loaiKho, trangThai FROM Kho WHERE maKho = ?", [$scope]);
+        if (!$hh || !$kho || $kho['trangThai'] !== 'Đang hoạt động'
+            || !in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$hh['loaiHangHoa']), true)) {
+            throw new \RuntimeException('Lô hàng không thuộc kho bạn phụ trách.');
+        }
+        $qty = (float)$d['soLuong'];
+        if ($qty <= 0) {
+            throw new \RuntimeException('Số lượng cần gán phải lớn hơn 0.');
+        }
+        $total = LoHang::totalKg($lot, $hh);
+        $dang = LoHang::pendingKg((string)$d['maLoHang']);
+        $con = max(0, $total - $dang);
+        if ($qty > $con + self::EPS) {
+            throw new \RuntimeException('Số lượng vượt quá phần còn lại của lô (còn ' . round($con, 2) . ' kg chưa phân bổ).');
+        }
+        $vt = ViTriLuuTru::lockForUpdate((string)$d['maViTri']);
+        if ($vt['maKho'] !== $scope) {
+            throw new \RuntimeException('Vị trí lưu trữ không thuộc kho bạn phụ trách.');
+        }
+        if (!in_array($vt['trangThai'], ['Đang để trống', 'Đang chứa hàng'], true)) {
+            throw new \RuntimeException('Vị trí không ở trạng thái sử dụng.');
+        }
+        if ($vt['khuTrangThai'] !== 'Đang hoạt động' || $vt['khoTrangThai'] !== 'Đang hoạt động') {
+            throw new \RuntimeException('Kho hoặc khu vực của vị trí đã ngừng hoạt động.');
+        }
+        $khu = static::one('SELECT loaiKhuVuc FROM KhuVuc WHERE maKhuVuc = ?', [$vt['maKhuVuc']]);
+        if (!$khu || $khu['loaiKhuVuc'] !== 'Lưu trữ chính') {
+            throw new \RuntimeException('Chỉ phân bổ vào vị trí thuộc khu vực lưu trữ chính.');
+        }
+        $q = ViTriLuuTru::quantities((string)$d['maViTri']);
+        if ($q['daDung'] + $qty > (float)$vt['sucChuaToiDa'] + self::EPS) {
+            $conViTri = max(0, (float)$vt['sucChuaToiDa'] - $q['daDung']);
+            throw new \RuntimeException('Vị trí chỉ còn ' . round($conViTri, 2) . ' kg, không đủ để gán ' . round($qty, 2) . ' kg.');
+        }
+        $note = trim((string)($d['ghiChu'] ?? ''));
+        if (mb_strlen($note) > 255) { $note = mb_substr($note, 0, 255); }
+        self::record((string)$d['maLoHang'], (string)$d['maViTri'], null, $qty, $staffId, $note !== '' ? $note : 'Phân bổ vị trí trước khi nhập kho');
+        ViTriLuuTru::refreshStatus((string)$d['maViTri']);
+        return ['maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty,
+                'conLaiSau' => max(0, $con - $qty), 'choNhapKho' => true];
+    }
+
+    /** Hủy một dòng phân bổ CHỜ NHẬP (chưa gắn phiếu nhập) trong kho của người dùng; trả lại phần chưa phân bổ của lô. */
+    public static function cancelPending(int $maLuuKho, string $scope): array
+    {
+        return static::transaction(function () use ($maLuuKho, $scope) {
+            $r = static::one('SELECT lk.*, k.maKho FROM LuuKho lk
+                JOIN ViTriLuuTru v ON v.maViTri = lk.maViTri JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
+                WHERE lk.maLuuKho = ? FOR UPDATE', [$maLuuKho]);
+            if (!$r || $r['maKho'] !== $scope) {
+                throw new \RuntimeException('Không tìm thấy dòng phân bổ trong kho bạn phụ trách.');
+            }
+            if ($r['maPhieuNhapKho'] !== null) {
+                throw new \RuntimeException('Dòng phân bổ đã được nhập kho, không thể hủy.');
+            }
+            static::exec('DELETE FROM LuuKho WHERE maLuuKho = ? AND maPhieuNhapKho IS NULL', [$maLuuKho]);
+            ViTriLuuTru::refreshStatus((string)$r['maViTri']);
+            return ['maLoHang' => $r['maLoHang'], 'maViTri' => $r['maViTri'], 'soLuong' => (float)$r['soLuongPhanBo']];
+        });
+    }
 
     public static function allocatedForLot(string $maLoHang): float
     {

@@ -86,6 +86,7 @@ $router->post('dieu-chuyen/cancel', [DieuChuyenController::class, 'cancel'], 'di
 
 // ---- gan-lo-hang ----
 $router->get('gan-lo-hang', [GanLoHangController::class, 'index'], 'gan-lo-hang', 'view');
+$router->post('gan-lo-hang/cancel', [GanLoHangController::class, 'cancel'], 'gan-lo-hang', 'assign');
 $router->post('gan-lo-hang/assign', [GanLoHangController::class, 'assign'], 'gan-lo-hang', 'assign');
 
 // ---- hang-bat-thuong ----
@@ -121,10 +122,10 @@ $router->post('kiem-ke/submit', [KiemKeController::class, 'submitForApproval'], 
 $router->post('kiem-ke/return', [KiemKeController::class, 'returnResult'], 'kiem-ke', 'handle');
 $router->get('kiem-ke/reconcile', [KiemKeController::class, 'reconcile'], 'kiem-ke', 'reconcile');
 $router->post('kiem-ke/save-reconcile', [KiemKeController::class, 'saveReconcile'], 'kiem-ke', 'reconcile');
-$router->get('kiem-ke/handle-discrepancy', [KiemKeController::class, 'handleDiscrepancy'], 'kiem-ke', 'handle');
-$router->post('kiem-ke/propose', [KiemKeController::class, 'propose'], 'kiem-ke', 'handle');
-$router->post('kiem-ke/approve', [KiemKeController::class, 'approveProposal'], 'kiem-ke', 'handle');
-$router->post('kiem-ke/reject', [KiemKeController::class, 'rejectProposal'], 'kiem-ke', 'handle');
+$router->get('kiem-ke/handle-discrepancy', [KiemKeController::class, 'handleDiscrepancy'], 'kiem-ke', 'discrepancy');
+$router->post('kiem-ke/propose', [KiemKeController::class, 'propose'], 'kiem-ke', 'propose');
+$router->post('kiem-ke/approve', [KiemKeController::class, 'approveProposal'], 'kiem-ke', 'approve');
+$router->post('kiem-ke/reject', [KiemKeController::class, 'rejectProposal'], 'kiem-ke', 'approve');
 $router->post('kiem-ke/execute', [KiemKeController::class, 'executeProposal'], 'kiem-ke', 'handle');
 $router->post('kiem-ke/close', [KiemKeController::class, 'close'], 'kiem-ke', 'handle');
 $router->post('kiem-ke/cancel', [KiemKeController::class, 'cancel'], 'kiem-ke', 'handle');
@@ -188,6 +189,7 @@ $router->get('xuat-kho/yeu-cau/create', [XuatKhoController::class, 'createReques
 $router->post('xuat-kho/yeu-cau/store', [XuatKhoController::class, 'storeRequest'], 'xuat-kho', 'request');
 $router->get('xuat-kho/yeu-cau/edit', [XuatKhoController::class, 'editRequest'], 'xuat-kho', 'request');
 $router->post('xuat-kho/yeu-cau/update', [XuatKhoController::class, 'updateRequest'], 'xuat-kho', 'request');
+$router->post('xuat-kho/yeu-cau/cancel', [XuatKhoController::class, 'cancelRequest'], 'xuat-kho', 'cancel');
 $router->get('xuat-kho/yeu-cau/detail', [XuatKhoController::class, 'detailRequest'], 'xuat-kho', 'view');
 $router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
 $router->post('xuat-kho/yeu-cau/approve/save', [XuatKhoController::class, 'saveApproval'], 'xuat-kho', 'approve');
@@ -200,57 +202,5 @@ $router->post('xuat-kho/phieu-xuat/store', [XuatKhoController::class, 'storeIssu
 $router->get('xuat-kho/phieu-xuat/approve', [XuatKhoController::class, 'approveIssue'], 'xuat-kho', 'issue-approve');
 $router->post('xuat-kho/phieu-xuat/approve/save', [XuatKhoController::class, 'saveIssueApproval'], 'xuat-kho', 'issue-approve');
 
-// =====================================================================================
-// CHỜ TRIỂN KHAI — các route thao tác/trang con (đã gỡ khỏi Sidebar, chưa đăng ký)
-// -------------------------------------------------------------------------------------
-// Quy ước: mỗi chức năng sau này được tích hợp VÀO TRANG QUẢN LÝ CHÍNH của module (nút Thêm mới
-// ở đầu bảng; Xem/Sửa/Ngừng sử dụng... ở từng dòng; Modal/Drawer hoặc trang chi tiết) và hiển thị theo
-// quyền bằng can(module, action). Controller (phương thức) và View của các mục dưới đây VẪN CÒN NGUYÊN
-// trong app/Controllers, app/Views — chỉ cần bỏ comment dòng route khi triển khai.
-// Danh sách đầy đủ + mô tả: docs/FEATURE_BACKLOG.md
-// =====================================================================================
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - KIỂM TRA CHẤT LƯỢNG  (trang chính: chat-luong)
-// ------------------------------------------------------------------
-
-// UC08 — Đã triển khai GET và POST ở phần chat-luong.
-
-// UC09 — Đã triển khai GET và POST ở phần chat-luong.
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - NHẬP KHO  (trang chính: nhap-kho)
-// ------------------------------------------------------------------
-// UC10 - Da trien khai GET va POST o phan nhap-kho.
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - ĐIỀU CHUYỂN NỘI BỘ  (trang chính: dieu-chuyen)
-// ------------------------------------------------------------------
-// TODO UC17 — Lập phiếu điều chuyển  [quyền: dieu-chuyen/create]
-// $router->get('dieu-chuyen/create', [DieuChuyenController::class, 'create'], 'dieu-chuyen', 'create');
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - QUẢN LÝ VỊ TRÍ LƯU TRỮ  (trang chính: vi-tri-luu-tru)
-// ------------------------------------------------------------------
-// TODO UC12 — Thêm thông tin vị trí lưu trữ  [quyền: vi-tri-luu-tru/create]
-// $router->get('vi-tri-luu-tru/create', [ViTriLuuTruController::class, 'create'], 'vi-tri-luu-tru', 'create');
-// TODO UC13 — Sửa thông tin vị trí lưu trữ  [quyền: vi-tri-luu-tru/edit]
-// $router->get('vi-tri-luu-tru/edit', [ViTriLuuTruController::class, 'edit'], 'vi-tri-luu-tru', 'edit');
-// TODO UC14 — Ngừng sử dụng vị trí lưu trữ  [quyền: vi-tri-luu-tru/stop]
-// $router->get('vi-tri-luu-tru/stop-using', [ViTriLuuTruController::class, 'stopUsing'], 'vi-tri-luu-tru', 'stop');
-
-// ------------------------------------------------------------------
-// CHỜ TRIỂN KHAI - XUẤT KHO  (trang chính: xuat-kho/yeu-cau)
-// ------------------------------------------------------------------
-// TODO UC18 — Lập yêu cầu xuất kho  [quyền: xuat-kho/request]
-// $router->get('xuat-kho/yeu-cau/create', [XuatKhoController::class, 'createRequest'], 'xuat-kho', 'request');
-// TODO UC19 — Sửa yêu cầu xuất kho  [quyền: xuat-kho/request]
-// $router->get('xuat-kho/yeu-cau/edit', [XuatKhoController::class, 'editRequest'], 'xuat-kho', 'request');
-// TODO UC21 — Phê duyệt yêu cầu xuất kho  [quyền: xuat-kho/approve]
-// $router->get('xuat-kho/yeu-cau/approve', [XuatKhoController::class, 'approveRequest'], 'xuat-kho', 'approve');
-// TODO UC22 — Đề xuất lô hàng xuất kho theo FEFO  [quyền: xuat-kho/fefo]
-// $router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
-// TODO UC23 — Lập phiếu xuất kho  [quyền: xuat-kho/issue]
-// $router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
-
+// Mọi route nghiệp vụ (UC07–UC30) đã được đăng ký ở các phần trên; không còn route nào ở trạng thái chờ triển khai.
 // Báo cáo, kiểm kê, hàng bất thường, tồn kho đã triển khai (UC24–UC30) — route khai báo ở đầu tệp.

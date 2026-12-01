@@ -27,12 +27,14 @@ class ViTriLuuTru extends Model
                                  IFNULL(SUM(soLuongCachLy), 0) AS cachLy
             FROM TonKho WHERE maViTri = ?", [$maViTri]);
         $l = static::one("SELECT IFNULL(SUM(soLuongPhanBo), 0) AS pb FROM LuuKho WHERE maViTri = ?", [$maViTri]);
+        $c = static::one("SELECT IFNULL(SUM(soLuongPhanBo), 0) AS cho FROM LuuKho WHERE maViTri = ? AND maPhieuNhapKho IS NULL", [$maViTri]);
         $ton = (float)($t['ton'] ?? 0);
         $giu = (float)($t['giu'] ?? 0);
         $pb = (float)($l['pb'] ?? 0);
-        // F-02: diện tích đã dùng tính theo TỒN THỰC TẾ tại vị trí (TonKho).
-        // LuuKho chỉ là sổ phân bổ lịch sử — cộng cả hai sẽ tính kép sau khi gán vị trí chuyển tồn.
-        return ['ton' => $ton, 'giu' => $giu, 'phanBo' => $pb, 'daDung' => $ton];
+        $cho = (float)($c['cho'] ?? 0);
+        // Chiếm chỗ = TỒN THỰC TẾ (TonKho) + phân bổ CHỜ NHẬP KHO (LuuKho chưa gắn phiếu nhập).
+        // Các dòng LuuKho đã gắn phiếu nhập chỉ là sổ lịch sử (tồn đã nằm trong TonKho) — không cộng để tránh tính kép.
+        return ['ton' => $ton, 'giu' => $giu, 'phanBo' => $pb, 'choNhap' => $cho, 'daDung' => $ton + $cho];
     }
 
     /** @return array{0:string,1:array} */
@@ -87,7 +89,7 @@ class ViTriLuuTru extends Model
             JOIN Kho kho ON kho.maKho = k.maKho
             LEFT JOIN (SELECT maViTri, SUM(soLuongTon) AS ton FROM TonKho GROUP BY maViTri) tk
                    ON tk.maViTri = v.maViTri
-            LEFT JOIN (SELECT maViTri, SUM(soLuongPhanBo) AS pb FROM LuuKho GROUP BY maViTri) lk
+            LEFT JOIN (SELECT maViTri, SUM(soLuongPhanBo) AS pb FROM LuuKho WHERE maPhieuNhapKho IS NULL GROUP BY maViTri) lk
                    ON lk.maViTri = v.maViTri
             WHERE $where
             ORDER BY kho.maKho, k.maKhuVuc, v.maViTri
@@ -110,7 +112,7 @@ class ViTriLuuTru extends Model
             JOIN Kho kho ON kho.maKho = k.maKho
             LEFT JOIN (SELECT maViTri, SUM(soLuongTon) AS ton FROM TonKho GROUP BY maViTri) tk
                    ON tk.maViTri = v.maViTri
-            LEFT JOIN (SELECT maViTri, SUM(soLuongPhanBo) AS pb FROM LuuKho GROUP BY maViTri) lk
+            LEFT JOIN (SELECT maViTri, SUM(soLuongPhanBo) AS pb FROM LuuKho WHERE maPhieuNhapKho IS NULL GROUP BY maViTri) lk
                    ON lk.maViTri = v.maViTri
             WHERE v.trangThai IN ('Đang để trống', 'Đang chứa hàng')
               AND k.trangThai = 'Đang hoạt động' AND kho.trangThai = 'Đang hoạt động'";
@@ -167,6 +169,8 @@ class ViTriLuuTru extends Model
         }
         return 'VT' . $day . $ke . $tang . $o . str_pad((string)$seq, 4, '0', STR_PAD_LEFT);
     }
+
+    public static function belongsToKho(string $maViTri, ?string $maKho): bool { if ($maKho === null || $maKho === '') { return true; } return static::one('SELECT 1 AS ok FROM ViTriLuuTru vt JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ? AND kv.maKho = ? LIMIT 1', [$maViTri, $maKho]) !== null; }
 
     /** Tạo vị trí mới; mã sinh tự động theo tọa độ + số thứ tự, trạng thái Đang để trống. */
     public static function create(array $d): string

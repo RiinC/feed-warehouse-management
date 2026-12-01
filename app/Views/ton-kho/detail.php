@@ -157,7 +157,7 @@ if ($mucHsd === 'Đã hết hạn') {
                         <td><span class="badge"><?= e($hb['trangThai']) ?></span></td>
                         <td><?= e(fmt_datetime($hb['ngayPhatHien'])) ?></td>
                         <?php if (can('hang-bat-thuong', 'view')): ?>
-                            <td><a class="btn btn-sm" href="<?= e(route('hang-bat-thuong/detail', ['ma' => $hb['maHangBatThuong']])) ?>">Xem hồ sơ</a></td>
+                            <td><?php if ($hb['xemDuoc'] ?? true): ?><a class="btn btn-sm" href="<?= e(route('hang-bat-thuong/detail', ['ma' => $hb['maHangBatThuong']])) ?>">Xem hồ sơ</a><?php endif; ?></td>
                         <?php endif; ?>
                     </tr>
                 <?php endforeach; ?>

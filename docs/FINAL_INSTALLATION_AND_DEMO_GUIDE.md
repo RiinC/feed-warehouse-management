@@ -14,7 +14,7 @@ c:\xampp\mysql\bin\mysql.exe -u root feed_wms < database\backups\feed_wms_before
 ```
 Sau đó cấu hình `config/database.php` (host/user/password/database) và mở `http://localhost/feedware/public/`.
 
-### 2.2. Cài từ schema + seed — **HIỆN CHƯA ĐẠT (lỗi F-01)**
+### 2.2. Cài từ schema + seed — **ĐÃ ĐẠT từ V0.0 (F-01 đã sửa; dùng file cài đặt duy nhất `database/FEEDWARE_V0.0_INSTALL.sql`, xem `QUICK_START_V0.0.md`)** — nội dung dưới đây chỉ là lịch sử lỗi
 Đã thử trên CSDL riêng `feed_wms_install_check`:
 - `schema.sql` import **OK** (41 bảng).
 - `seed_data.sql` **lỗi** `Unknown column 'y.maKho'` vì seed ghi cột do **migration 02** thêm.

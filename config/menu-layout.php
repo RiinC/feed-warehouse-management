@@ -83,9 +83,9 @@ return [
         $home,
         ['label' => 'Nhập hàng vào kho', 'icon' => 'inbox', 'items' => [
             ['Tiếp nhận hàng vào kho', 'tiep-nhan'],
-            ['Nhập kho', 'nhap-kho'],
+            ['Phân bổ lô vào vị trí', 'gan-lo-hang'],   // bước 2 (trước khi nhập kho chính thức)
+            ['Nhập kho', 'nhap-kho'],                   // bước 3
         ]],
-        ['label' => 'Lưu kho', 'icon' => 'link', 'route' => 'gan-lo-hang'],
         ['label' => 'Điều chuyển nội bộ', 'icon' => 'repeat', 'route' => 'dieu-chuyen'],
         ['label' => 'Quản lý xuất kho', 'icon' => 'upload', 'route' => 'xuat-kho/yeu-cau'],
         ['label' => 'Quản lý kiểm kê', 'icon' => 'list', 'items' => [
@@ -120,6 +120,7 @@ return [
     ROLE_DIRECTOR => [
         $home,
         ['label' => 'Xử lý hàng bất thường', 'icon' => 'list', 'route' => 'hang-bat-thuong'],
+        ['label' => 'Kiểm kê (phê duyệt phương án)', 'icon' => 'list', 'route' => 'kiem-ke'],
         ['label' => 'Báo cáo', 'icon' => 'chart', 'route' => 'bao-cao'],
         $profile,
         $notice,

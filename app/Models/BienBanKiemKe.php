@@ -813,6 +813,8 @@ class BienBanKiemKe extends Model
         });
     }
 
+    public static function positionInScope(?array $bb, string $maViTri): bool { if (!$bb || $maViTri === '') { return false; } $r = static::one('SELECT 1 AS ok FROM ViTriLuuTru vt JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ? AND kv.maKho = ? AND (? IS NULL OR kv.maKhuVuc = ?) LIMIT 1', [$maViTri, $bb['maKho'], $bb['maKhuVuc'], $bb['maKhuVuc']]); return $r !== null; }
+
     /** Lấy danh sách các biên bản đang kiểm kê để chọn nhanh */
     public static function openOptions(): array
     {

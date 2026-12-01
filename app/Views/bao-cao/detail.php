@@ -8,7 +8,7 @@ $date = static function ($v): string {
         return (new DateTimeImmutable($v, new DateTimeZone('Asia/Ho_Chi_Minh')))->setTimezone(new DateTimeZone('Asia/Ho_Chi_Minh'))->format('d/m/Y H:i:s');
     } catch (Exception $e) { return '—'; }
 };
-$url = '/feed-warehouse-management/public/bao-cao';
+$url = base_url() . '/bao-cao';
 $urlLichSu = $url . '/history';
 $urlTrucTiep = $url . '?tab=direct';
 $chiTiet = $chiTiet ?? [];

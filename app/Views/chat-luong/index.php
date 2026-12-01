@@ -25,7 +25,7 @@ $tongSoLoHang = $tongSoLoHang ?? 0;
 $soLuongMoiTrang = $soLuongMoiTrang ?? 10;
 
 // Đường dẫn
-$baseUrl = '/feed-warehouse-management/public';
+$baseUrl = base_url();
 
 $indexUrl = $baseUrl . '/chat-luong';
 

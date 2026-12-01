@@ -690,3 +690,52 @@
         max-width: 100%;
     }
 }
+
+/* R-11 (01/12/2026): dong bo giao dien xuat kho voi design system chung (components.css).
+   Chi override - khong sua rule cu, de khong pha bo cuc da co. */
+.xk-detail-table thead th,
+.xk-detail-table .table th {
+    height: auto;
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    border-bottom: 1px solid var(--line);
+}
+
+.xk-detail-table th,
+.xk-detail-table td,
+.xk-detail-table .table td {
+    height: auto;
+    padding: 10px 12px;
+    border-bottom-color: var(--line);
+}
+
+.xk-detail-table tbody th {
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.xk-detail-table {
+    border-color: var(--line);
+    border-radius: var(--radius);
+}
+
+.xk-detail-actions {
+    gap: 8px;
+}
+
+/* R-11 (01/12/2026): in phieu xuat kho - an dieu huong/nut thao tac, bang khong cat trang. */
+@media print {
+    .app-sidebar, .app-header, .app-topbar, .sidebar, .page-actions, .btn,
+    .xk-detail-actions, .xk-fefo-accept-form, .pagination, .breadcrumb { display: none !important; }
+    .app-main, .app-content, main { margin: 0 !important; padding: 0 !important; }
+    .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 0 12px !important; }
+    .xk-detail-table .table-wrap { max-height: none !important; overflow: visible !important; }
+    .xk-detail-table .table { min-width: 0 !important; }
+    .xk-detail-table .table th { position: static !important; }
+    body { background: #fff !important; }
+}

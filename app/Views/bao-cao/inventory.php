@@ -6,7 +6,7 @@ $date = static function ($v): string {
     $t = !empty($v) ? strtotime((string)$v) : false;
     return $t === false ? '—' : date('d/m/Y H:i:s', $t);
 };
-$url = '/feed-warehouse-management/public/bao-cao/inventory';
+$url = base_url() . '/bao-cao/inventory';
 $danhSachKho = $danhSachKho ?? [];
 $laQuanLyKho = (bool)($laQuanLyKho ?? false);
 $khoPhuTrach = $khoPhuTrach ?? null;

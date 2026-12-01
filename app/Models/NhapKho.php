@@ -4,7 +4,11 @@ namespace App\Models;
 use Core\Model;
 use DomainException;
 
-/** UC10 - Lập phiếu nhập kho cho một lô, tại một vị trí lưu trữ. */
+/**
+ * UC10 - Lập phiếu nhập kho CHÍNH THỨC cho một lô.
+ * Quy trình đã chốt: tiếp nhận → kiểm tra chất lượng (đạt) → PHÂN BỔ lô vào vị trí lưu trữ (UC16, chưa đổi tồn)
+ * → nhập kho chính thức: tồn kho tăng đúng tại các vị trí đã phân bổ, mỗi vị trí 1 bút toán sổ cái.
+ */
 class NhapKho extends Model
 {
     private static function khoa(bool $khoa): string
@@ -48,13 +52,11 @@ class NhapKho extends Model
     }
 
     /** Kiểm tra đầu vào; không nhận kho, đơn vị, hệ số hoặc chứng từ từ POST. */
-    private static function kiemTraDauVao(string $maLoHang, string $maNhanVien, string $maViTri, $soLuongNhap, string $ghiChu): float
+    private static function kiemTraDauVao(string $maLoHang, string $maNhanVien, $soLuongNhap, string $ghiChu): float
     {
         if (!preg_match('/^LO[0-9]{10}$/D', $maLoHang) || !preg_match('/^NV[0-9]{6}$/D', $maNhanVien)) {
             throw new DomainException('Thông tin lô hàng hoặc nhân viên không hợp lệ.');
         }
-        if ($maViTri === '') throw new DomainException('Vui lòng chọn vị trí lưu trữ.');
-        if (!preg_match('/^VT[0-9]{12}$/D', $maViTri)) throw new DomainException('Mã vị trí lưu trữ không hợp lệ.');
         if (!static::soHopLe($soLuongNhap) || (float)$soLuongNhap <= 0) throw new DomainException('Số lượng nhập không hợp lệ.');
         if (!mb_check_encoding($ghiChu, 'UTF-8') || mb_strlen($ghiChu, 'UTF-8') > 255 || strpos($ghiChu, "\0") !== false) {
             throw new DomainException('Ghi chú không hợp lệ hoặc vượt quá 255 ký tự.');
@@ -63,10 +65,10 @@ class NhapKho extends Model
     }
 
     /** Đọc lại tất cả dữ liệu có ảnh hưởng đến việc nhập kho. Khi lưu, dùng khóa hàng. */
-    private static function chuanBiUC10(string $maLoHang, string $maNhanVien, string $maViTri, $soLuongNhap, string $ghiChu, bool $khoa): array
+    private static function chuanBiUC10(string $maLoHang, string $maNhanVien, $soLuongNhap, string $ghiChu, bool $khoa): array
     {
         $ghiChu = trim($ghiChu);
-        $soLuong = static::kiemTraDauVao($maLoHang, $maNhanVien, $maViTri, $soLuongNhap, $ghiChu);
+        $soLuong = static::kiemTraDauVao($maLoHang, $maNhanVien, $soLuongNhap, $ghiChu);
         // Thứ tự khóa: lô -> nhân viên/kho -> chứng từ -> vị trí -> tồn kho.
         $lo = static::one('SELECT * FROM LoHang WHERE maLoHang = ?' . static::khoa($khoa), [$maLoHang]);
         if (!$lo) throw new DomainException('Lô hàng không tồn tại.');
@@ -97,81 +99,93 @@ class NhapKho extends Model
             AND ((yc.nguonNhap = 'Nhà cung cấp' AND yc.maPhieuGiao = ?) OR (yc.nguonNhap = 'Xưởng sản xuất' AND yc.maXuong = ?))
             ORDER BY yc.maYeuCauNhap" . static::khoa($khoa), [$lo['maHangHoa'], $ptn['maPhieuGiao'], $ptn['maXuong']]);
         if (count($yc) !== 1) throw new DomainException(count($yc) === 0 ? 'Không tìm thấy phiếu yêu cầu nhập kho hợp lệ.' : 'Có nhiều phiếu yêu cầu nhập phù hợp. Cần đối chiếu chứng từ trước khi nhập kho.');
-        $vt = static::one("SELECT vt.*, kv.maKho, kv.tenKhuVuc, kv.trangThai AS trangThaiKhuVuc, kv.loaiKhuVuc FROM ViTriLuuTru vt INNER JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ?" . static::khoa($khoa), [$maViTri]);
-        if (!$vt || $vt['maKho'] !== $kho['maKho'] || $vt['trangThaiKhuVuc'] !== 'Đang hoạt động' || $vt['loaiKhuVuc'] !== 'Tiếp nhận tạm' || !in_array($vt['trangThai'], ['Đang để trống','Đang chứa hàng'], true)) throw new DomainException('Vị trí phải thuộc khu tiếp nhận tạm đang hoạt động trong kho bạn phụ trách.');
-        // Tồn kho đã chuẩn hóa kg. Khóa từng dòng thay vì chỉ đọc SUM.
-        $ton = static::all('SELECT maTonKho, maLoHang, soLuongTon FROM TonKho WHERE maViTri = ? ORDER BY maTonKho' . static::khoa($khoa), [$maViTri]);
-        $dangChua = 0.0;
-        $tonCu = null;
-        foreach ($ton as $dong) {
-            $dangChua += (float)$dong['soLuongTon'];
-            if ($dong['maLoHang'] === $maLoHang) $tonCu = $dong;
-        }
-        $sucChua = (float)$vt['sucChuaToiDa'];
-        if (!is_finite($sucChua) || !is_finite($dangChua) || $kg > $sucChua - $dangChua) throw new DomainException('Vị trí lưu trữ không đủ sức chứa. Vui lòng chọn vị trí tiếp nhận tạm khác trong kho phụ trách.');
         // Lô chưa nhập không được có tồn dương ở bất kỳ vị trí nào.
         if (static::one('SELECT maTonKho FROM TonKho WHERE maLoHang = ? AND soLuongTon > 0 LIMIT 1' . static::khoa($khoa), [$maLoHang])) throw new DomainException('Lô hàng đã có tồn kho. Cần kiểm tra dữ liệu trước khi nhập.');
+        // BẮT BUỘC đã phân bổ vị trí (UC16) với tổng đúng bằng số lượng nhập (kg).
+        $pb = static::all('SELECT lk.maLuuKho, lk.maViTri, lk.soLuongPhanBo FROM LuuKho lk WHERE lk.maLoHang = ? AND lk.maPhieuNhapKho IS NULL ORDER BY lk.maLuuKho' . static::khoa($khoa), [$maLoHang]);
+        $tongPb = 0.0;
+        foreach ($pb as $x) $tongPb += (float)$x['soLuongPhanBo'];
+        if (!$pb) throw new DomainException('Lô hàng chưa được phân bổ vào vị trí lưu trữ. Hãy phân bổ tại mục "Gán lô hàng" trước, rồi quay lại nhập kho chính thức.');
+        if (abs($tongPb - $kg) > 0.0005) throw new DomainException('Số lượng đã phân bổ vị trí (' . rtrim(rtrim(number_format($tongPb, 3, '.', ''), '0'), '.') . ' kg) phải bằng số lượng nhập (' . rtrim(rtrim(number_format($kg, 3, '.', ''), '0'), '.') . ' kg). Hãy phân bổ thêm/hủy bớt tại mục "Gán lô hàng".');
+        // Kiểm tra lại từng vị trí: thuộc kho, còn hoạt động, đủ sức chứa (tồn thực tế + phân bổ chờ nhập của lô khác).
+        $phanBo = [];
+        foreach ($pb as $x) {
+            $vt = static::one("SELECT vt.maViTri, vt.tenViTri, vt.sucChuaToiDa, vt.trangThai, kv.maKho, kv.trangThai AS trangThaiKhuVuc FROM ViTriLuuTru vt JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ?" . static::khoa($khoa), [$x['maViTri']]);
+            if (!$vt || $vt['maKho'] !== $kho['maKho'] || $vt['trangThaiKhuVuc'] !== 'Đang hoạt động' || !in_array($vt['trangThai'], ['Đang để trống','Đang chứa hàng'], true)) throw new DomainException('Vị trí ' . $x['maViTri'] . ' không còn sử dụng được trong kho bạn phụ trách. Hãy phân bổ lại.');
+            $ton = (float)(static::one('SELECT IFNULL(SUM(soLuongTon),0) AS s FROM TonKho WHERE maViTri = ?', [$x['maViTri']])['s'] ?? 0);
+            $khac = (float)(static::one('SELECT IFNULL(SUM(soLuongPhanBo),0) AS s FROM LuuKho WHERE maViTri = ? AND maPhieuNhapKho IS NULL AND maLoHang <> ?', [$x['maViTri'], $maLoHang])['s'] ?? 0);
+            if ($ton + $khac + (float)$x['soLuongPhanBo'] > (float)$vt['sucChuaToiDa'] + 0.000001) throw new DomainException('Vị trí ' . $x['maViTri'] . ' không đủ sức chứa. Hãy phân bổ lại.');
+            $phanBo[] = ['maLuuKho'=>(int)$x['maLuuKho'],'maViTri'=>$x['maViTri'],'tenViTri'=>$vt['tenViTri'],'soLuongKg'=>(float)$x['soLuongPhanBo'],'sucChuaToiDa'=>(float)$vt['sucChuaToiDa'],'tonHienTai'=>$ton];
+        }
         return ['maLoHang'=>$maLoHang,'maNhanVien'=>$maNhanVien,'maKho'=>$kho['maKho'],'tenKho'=>$kho['tenKho'],
-            'hoTenNhanVien'=>$kho['hoTenNhanVien'],'maViTri'=>$maViTri,'tenViTri'=>$vt['tenViTri'],'tenLoHang'=>$hh['tenHangHoa'],
+            'hoTenNhanVien'=>$kho['hoTenNhanVien'],'phanBo'=>$phanBo,'tenLoHang'=>$hh['tenHangHoa'],
             'soLuongTiepNhan'=>$banDau,'soLuongNhap'=>$soLuong,'donViTinh'=>$dvt,'heSoQuyDoiApDung'=>$heSo,'soLuongChuanKg'=>$kg,
-            'sucChuaToiDa'=>$sucChua,'sucChuaConLai'=>$sucChua-$dangChua,'soLuongDangChua'=>$dangChua,'tonCu'=>$tonCu,
             'maPhieuTiepNhan'=>$ptn['maPhieuTiepNhan'],'maPhieuGiao'=>$ptn['maPhieuGiao'],'maXuong'=>$ptn['maXuong'],
             'maBienBan'=>$bb[0]['maBienBan'],'maYeuCauNhap'=>$yc[0]['maYeuCauNhap'],'ghiChu'=>$ghiChu];
     }
 
     /** Bản xem trước chỉ đọc; Controller lưu dữ liệu xác nhận vào session. */
-    public static function kiemTraNhapKhoUC10(string $maLoHang, string $maNhanVien, string $maViTri, $soLuongNhap, string $ghiChu = ''): array
+    public static function kiemTraNhapKhoUC10(string $maLoHang, string $maNhanVien, $soLuongNhap, string $ghiChu = ''): array
     {
-        $duLieu = static::chuanBiUC10($maLoHang,$maNhanVien,$maViTri,$soLuongNhap,$ghiChu,false);
-        unset($duLieu['tonCu']);
-        return $duLieu;
+        return static::chuanBiUC10($maLoHang,$maNhanVien,$soLuongNhap,$ghiChu,false);
     }
 
     private static function taoMaPhieuNhapKho(): string
     {
-        return 'PNK' . str_pad((string)random_int(0,9999999999),10,'0',STR_PAD_LEFT);
+        return MaChungTu::next('PhieuNhapKho');
     }
 
     private static function taoMaBienDong(): string
     {
-        return 'BDTK' . str_pad((string)random_int(0,999999999999),12,'0',STR_PAD_LEFT);
+        return MaChungTu::next('LichSuBienDongTonKho');
     }
 
     /** Gọi sau xác nhận. $duLieuDaXacNhan phải lấy từ session phía máy chủ. */
-    public static function lapPhieuNhapKhoUC10(string $maLoHang, string $maNhanVien, string $maViTri, $soLuongNhap, string $ghiChu, array $duLieuDaXacNhan): array
+    public static function lapPhieuNhapKhoUC10(string $maLoHang, string $maNhanVien, $soLuongNhap, string $ghiChu, array $duLieuDaXacNhan): array
     {
-        return static::transaction(function () use ($maLoHang,$maNhanVien,$maViTri,$soLuongNhap,$ghiChu,$duLieuDaXacNhan) {
-            $d = static::chuanBiUC10($maLoHang,$maNhanVien,$maViTri,$soLuongNhap,$ghiChu,true);
-            // Sức chứa có thể thay đổi nhưng vẫn phải đủ; chứng từ, lượng và phân công không được đổi.
-            foreach (['maLoHang','maNhanVien','maKho','maViTri','maPhieuTiepNhan','maPhieuGiao','maXuong','maBienBan','maYeuCauNhap','soLuongTiepNhan','soLuongNhap','donViTinh','heSoQuyDoiApDung','soLuongChuanKg','ghiChu'] as $key) {
+        return static::transaction(function () use ($maLoHang,$maNhanVien,$soLuongNhap,$ghiChu,$duLieuDaXacNhan) {
+            $d = static::chuanBiUC10($maLoHang,$maNhanVien,$soLuongNhap,$ghiChu,true);
+            // Chứng từ, lượng, kho và phân bổ vị trí không được đổi so với lúc người dùng xác nhận.
+            foreach (['maLoHang','maNhanVien','maKho','maPhieuTiepNhan','maPhieuGiao','maXuong','maBienBan','maYeuCauNhap','soLuongTiepNhan','soLuongNhap','donViTinh','heSoQuyDoiApDung','soLuongChuanKg','ghiChu'] as $key) {
                 if (!array_key_exists($key,$duLieuDaXacNhan) || $duLieuDaXacNhan[$key] !== $d[$key]) throw new DomainException('Thông tin nhập kho đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
             }
+            $dau = array_map(fn($p) => $p['maLuuKho'] . ':' . $p['maViTri'] . ':' . round($p['soLuongKg'], 6), $d['phanBo']);
+            $dauCu = array_map(fn($p) => $p['maLuuKho'] . ':' . $p['maViTri'] . ':' . round($p['soLuongKg'], 6), (array)($duLieuDaXacNhan['phanBo'] ?? []));
+            if ($dau !== $dauCu) throw new DomainException('Phân bổ vị trí đã thay đổi. Vui lòng kiểm tra và xác nhận lại.');
             $ma = static::taoMaPhieuNhapKho();
-            $bd = static::taoMaBienDong();
-            $kg = $d['soLuongChuanKg'];
+            $kgTong = $d['soLuongChuanKg'];
             $note = $d['ghiChu'] === '' ? null : $d['ghiChu'];
             static::exec("INSERT INTO PhieuNhapKho (maPhieuNhapKho,maYeuCauNhap,maKho,maNhanVienThuKho,ngayNhapKho,trangThai,ghiChu) VALUES (?,?,?,?,NOW(),'Đã nhập kho',?)", [$ma,$d['maYeuCauNhap'],$d['maKho'],$maNhanVien,$note]);
-            static::exec('INSERT INTO ChiTietPhieuNhapKho (maPhieuNhapKho,maLoHang,maViTri,soLuongNhap,donViTinh,heSoQuyDoiApDung) VALUES (?,?,?,?,?,?)', [$ma,$maLoHang,$maViTri,$d['soLuongNhap'],$d['donViTinh'],$d['heSoQuyDoiApDung']]);
-            // soLuongChuanKg là GENERATED, không INSERT trực tiếp.
-            $truoc = (float)($d['tonCu']['soLuongTon'] ?? 0);
-            $sau = $truoc + $kg;
-            if ($d['tonCu'] === null) {
-                static::exec('INSERT INTO TonKho (maLoHang,maViTri,soLuongTon,soLuongDaGiu) VALUES (?,?,?,0)', [$maLoHang,$maViTri,$sau]);
-            } else {
-                static::exec('UPDATE TonKho SET soLuongTon = ?, ngayCapNhatCuoi = NOW() WHERE maTonKho = ?', [$sau,$d['tonCu']['maTonKho']]);
+            $soDong = count($d['phanBo']);
+            $daNhapDvt = 0.0;
+            foreach ($d['phanBo'] as $i => $p) {
+                $kg = $p['soLuongKg'];
+                // Dòng cuối lấy phần còn lại để tổng số lượng chi tiết khớp đúng số lượng nhập (tránh sai số làm tròn).
+                $sl = ($i === $soDong - 1) ? round($d['soLuongNhap'] - $daNhapDvt, 6) : round($kg / $d['heSoQuyDoiApDung'], 6);
+                $daNhapDvt += $sl;
+                static::exec('INSERT INTO ChiTietPhieuNhapKho (maPhieuNhapKho,maLoHang,maViTri,soLuongNhap,donViTinh,heSoQuyDoiApDung) VALUES (?,?,?,?,?,?)', [$ma,$maLoHang,$p['maViTri'],$sl,$d['donViTinh'],$d['heSoQuyDoiApDung']]);
+                // soLuongChuanKg là GENERATED, không INSERT trực tiếp.
+                $tk = static::one('SELECT maTonKho, soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? FOR UPDATE', [$maLoHang,$p['maViTri']]);
+                $truoc = (float)($tk['soLuongTon'] ?? 0);
+                $sau = round($truoc + $kg, 6);
+                if ($tk === null) {
+                    static::exec('INSERT INTO TonKho (maLoHang,maViTri,soLuongTon,soLuongDaGiu) VALUES (?,?,?,0)', [$maLoHang,$p['maViTri'],$sau]);
+                } else {
+                    static::exec('UPDATE TonKho SET soLuongTon = ?, ngayCapNhatCuoi = NOW() WHERE maTonKho = ?', [$sau,$tk['maTonKho']]);
+                }
+                $bd = static::taoMaBienDong();
+                static::exec("INSERT INTO LichSuBienDongTonKho (maBienDong,maLoHang,maViTri,loaiGiaoDich,soLuongBienDong,soLuongTonTruoc,soLuongTonSau,maChungTuLienQuan,maNhanVienThucHien,thoiGianPhatSinh,ghiChu) VALUES (?,?,?,'Nhập kho',?,?,?,?,?,NOW(),?)", [$bd,$maLoHang,$p['maViTri'],$kg,$truoc,$sau,$ma,$maNhanVien,$note]);
+                // Gắn dòng phân bổ với phiếu nhập: từ đây phần chiếm chỗ do TonKho đảm nhiệm.
+                static::exec('UPDATE LuuKho SET maPhieuNhapKho = ? WHERE maLuuKho = ? AND maPhieuNhapKho IS NULL', [$ma,$p['maLuuKho']]);
+                ViTriLuuTru::refreshStatus($p['maViTri']);
             }
-            static::exec("INSERT INTO LichSuBienDongTonKho (maBienDong,maLoHang,maViTri,loaiGiaoDich,soLuongBienDong,soLuongTonTruoc,soLuongTonSau,maChungTuLienQuan,maNhanVienThucHien,thoiGianPhatSinh,ghiChu) VALUES (?,?,?,'Nhập kho',?,?,?,?,?,NOW(),?)", [$bd,$maLoHang,$maViTri,$kg,$truoc,$sau,$ma,$maNhanVien,$note]);
-            $trangThaiViTri = $d['soLuongDangChua'] + $kg >= $d['sucChuaToiDa'] ? 'Đã lấp đầy' : 'Đang chứa hàng';
-            static::exec('UPDATE ViTriLuuTru SET trangThai = ? WHERE maViTri = ?', [$trangThaiViTri,$maViTri]);
             if (static::exec("UPDATE LoHang SET trangThaiVongDoi = 'Đang lưu kho' WHERE maLoHang = ? AND trangThaiVongDoi = 'Đã tạo' AND trangThaiQC = 'Đã đạt chuẩn'", [$maLoHang]) !== 1) throw new DomainException('Lô hàng không còn đủ điều kiện nhập kho.');
             // Một yêu cầu có thể gồm nhiều mặt hàng/lô. Không tự kết thúc toàn bộ yêu cầu.
             static::exec("UPDATE PhieuYeuCauNhapKho SET trangThai = 'Đang nhập kho' WHERE maYeuCauNhap = ? AND trangThai = 'Chờ xử lý'", [$d['maYeuCauNhap']]);
             $phieu = static::one('SELECT ngayNhapKho FROM PhieuNhapKho WHERE maPhieuNhapKho = ?', [$ma]);
-            unset($d['tonCu']);
-            return array_merge($d,['thanhCong'=>true,'maPhieuNhapKho'=>$ma,'maBienDong'=>$bd,'ngayNhapKho'=>$phieu['ngayNhapKho'],'soLuongTonTruoc'=>$truoc,'soLuongTonSau'=>$sau,'trangThaiLo'=>'Đã nhập kho','trangThaiVongDoi'=>'Đang lưu kho','thongBao'=>'Lập phiếu nhập kho thành công']);
+            return array_merge($d,['thanhCong'=>true,'maPhieuNhapKho'=>$ma,'ngayNhapKho'=>$phieu['ngayNhapKho'],'soLuongTonSau'=>$kgTong,'trangThaiLo'=>'Đã nhập kho','trangThaiVongDoi'=>'Đang lưu kho','thongBao'=>'Lập phiếu nhập kho thành công']);
         });
     }
-
     // =================================================
     // UC11 - TRA CỨU LỊCH SỬ NHẬP KHO (chỉ đọc)
     // =================================================

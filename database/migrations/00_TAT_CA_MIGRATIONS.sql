@@ -1,8 +1,8 @@
 -- =====================================================================
--- FEEDWARE — GỘP TOÀN BỘ MIGRATION (01 → 14)
--- Dùng cho cài đặt mới: chạy SAU `schema.sql` + `seed_data.sql`, MỘT LẦN duy nhất.
--- Thứ tự đã giữ nguyên như các file gốc; file gốc vẫn được giữ để truy vết.
--- Client khuyến nghị: --default-character-set=utf8
+-- FEEDWARE — GỘP TOÀN BỘ MIGRATION (01 → 16)
+-- SINH TỰ ĐỘNG bởi database/build_install.php — KHÔNG SỬA TAY.
+-- Dùng để NÂNG CẤP CSDL cũ. Cài mới: import FEEDWARE_V0.0_INSTALL.sql (đã gồm file này).
+-- Client khuyến nghị: --default-character-set=utf8mb4
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
@@ -667,3 +667,33 @@ SELECT 'YCXK thieu kho' AS chiTieu, COUNT(*) AS soDong FROM `PhieuYeuCauXuatKho`
 UNION ALL SELECT 'PG thieu kho nhan', COUNT(*) FROM `PhieuGiaoNCC` WHERE `maKhoNhan` IS NULL
 UNION ALL SELECT 'YCNK thieu kho nhan', COUNT(*) FROM `PhieuYeuCauNhapKho` WHERE `maKhoNhan` IS NULL;
 
+-- ---------------------------------------------------------------------
+-- [15] 20261201_15_demo_data_fix_kiem_ke.sql
+-- ---------------------------------------------------------------------
+-- 15) Sua du lieu demo (R-10): truong doan bien ban kiem ke, phieu nhap cu, bien ban kiem ke moi co snapshot
+-- Chay tren CSDL dang dung: SAO LUU truoc khi chay. Idempotent (co the chay lai).
+
+-- 1. Truong doan bien ban kiem ke phai la nhan vien thuoc dung kho (khong dung Ban giam doc)
+UPDATE BienBanKiemKe SET maNhanVienTruongDoan = 'NV000009' WHERE maBienBanKiemKe = 'BBKK2611100001';
+UPDATE BienBanKiemKe SET maNhanVienTruongDoan = 'NV000011' WHERE maBienBanKiemKe = 'BBKK2611110002';
+UPDATE BienBanKiemKe SET maNhanVienTruongDoan = 'NV000022' WHERE maBienBanKiemKe = 'BBKK2611169901';
+
+-- 2. Phieu nhap mau cu con treo (lo LO2611060001 chua vao ton) -> huy de khong lam ban danh sach
+UPDATE PhieuNhapKho SET trangThai = 'Đã hủy', ngayNhapKho = NULL,
+       ghiChu = '[Demo] Phieu mau cu theo luong xep ke, khong dung cho demo.'
+WHERE maPhieuNhapKho = 'PNK2611060001' AND trangThai = 'Đang xếp kệ';
+
+-- 3. Bien ban kiem ke demo moi (pham vi kho K010001 - khu vuc KV010001, truong doan NV000009) de demo duoc ca luong
+INSERT INTO BienBanKiemKe (maBienBanKiemKe, maKho, maKhuVuc, maViTri, maNhanVienTruongDoan, ngayBatDau, ngayKetThuc, loaiKiemKe, trangThai, ghiChu)
+SELECT 'BBKK2612010001', 'K010001', 'KV010001', NULL, 'NV000009', NOW(), NULL, 'DinhKy', 'Chờ xử lý', '[Demo] Bien ban kiem ke mau - dung de trinh dien luong kiem ke'
+WHERE NOT EXISTS (SELECT 1 FROM BienBanKiemKe WHERE maBienBanKiemKe = 'BBKK2612010001');
+
+-- ---------------------------------------------------------------------
+-- [16] 20261201_16_backfill_kho_nhan_con_lai.sql
+-- ---------------------------------------------------------------------
+-- 16) Bo sung kho nhan cho chung tu nhap con thieu (B-01) - idempotent
+-- Truoc day viec nay duoc sua tay tren CSDL dev nen ban cai moi van con 1 PG + 1 YCNK thieu kho nhan.
+-- Quy uoc: hang nguyen lieu nhap ve kho nguyen lieu K010001 (giong du lieu mau).
+
+UPDATE phieugiaoncc SET maKhoNhan = 'K010001' WHERE maKhoNhan IS NULL OR maKhoNhan = '';
+UPDATE phieuyeucaunhapkho SET maKhoNhan = 'K010001' WHERE maKhoNhan IS NULL OR maKhoNhan = '';

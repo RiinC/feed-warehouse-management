@@ -273,8 +273,9 @@ class HangBatThuong extends Model
         if ($scope !== null && ($scope === '' || $ton['maKho'] !== $scope)) {
             throw new \RuntimeException('Bạn chỉ được ghi nhận hàng bất thường thuộc kho mình phụ trách.');
         }
-        if ($soLuong > (float)$ton['soLuongTon'] + 0.000001) {
-            throw new \RuntimeException('Số lượng bất thường của lô ' . $maLo . ' (' . $soLuong . ') không được vượt quá tồn kho hiện có (' . (float)$ton['soLuongTon'] . ').');
+        $conCachLy = max(0.0, (float)$ton['soLuongTon'] - (float)$ton['soLuongCachLy']); // R-08: phần còn có thể cách ly
+        if ($soLuong > $conCachLy + 0.000001) {
+            throw new \RuntimeException('Số lượng bất thường của lô ' . $maLo . ' (' . $soLuong . ' kg) vượt quá phần chưa cách ly (' . $conCachLy . ' kg).');
         }
         $dup = static::one(
             "SELECT maHangBatThuong FROM HangBatThuong

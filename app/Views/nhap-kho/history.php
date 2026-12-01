@@ -16,7 +16,7 @@ $tongSoPhieu = max(0, (int)($tongSoPhieu ?? 0));
 $tongSoTrang = max(1, (int)($tongSoTrang ?? 1));
 $trang = max(1, min($tongSoTrang, (int)($trang ?? 1)));
 $soLuongMoiTrang = max(1, (int)($soLuongMoiTrang ?? 10));
-$url = '/feed-warehouse-management/public/nhap-kho/history';
+$url = base_url() . '/nhap-kho/history';
 $loc = ['maPhieuNhapKho'=>$maPhieuNhapKho, 'tuNgay'=>$tuNgay, 'denNgay'=>$denNgay, 'page'=>$trang];
 $taoUrl = static function (array $them = []) use ($url, $loc): string {
     $params = array_filter(array_merge($loc, $them), static fn($v) => $v !== '' && $v !== null);

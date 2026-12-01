@@ -20,3 +20,5 @@ Tổng hợp: **25 PASS · 4 PARTIAL · 0 FAIL · 0 NOT TESTED**.
 | 27 | Xử lý chênh lệch | Implemented (F-04 đã sửa) |
 | 28 | Hàng bất thường / cách ly | Implemented |
 | 29–30 | Tra cứu tồn kho / Báo cáo + KPI + FEFO | Implemented |
+
+**Cập nhật 01/12/2026:** UC10/UC16 đổi thứ tự: phân bổ vị trí (UC16) trước, nhập kho chính thức (UC10) sau; UC22–23 phiếu xuất do QL kho lập; UC27 BGĐ duyệt. POST UC06/UC10/UC26 đã chạy bằng HTTP thật (xem FINAL_PRODUCT_REVIEW_REPORT).

@@ -40,6 +40,21 @@ class TonKhoController extends Controller
         return $maKho;
     }
 
+    /**
+     * Nhân viên kho chỉ được mở hồ sơ hàng bất thường do chính mình ghi nhận/đề xuất
+     * (cùng quy tắc với HangBatThuongController::detail) — ẩn nút "Xem hồ sơ" với bản ghi còn lại.
+     */
+    private function withViewableFlag(array $records): array
+    {
+        $staffOnly = Auth::role() === ROLE_WAREHOUSE ? Auth::staffId() : null;
+        foreach ($records as &$r) {
+            $r['xemDuoc'] = $staffOnly === null
+                || HangBatThuong::isOwnedByStaff((string)$r['maHangBatThuong'], (string)$staffOnly);
+        }
+        unset($r);
+        return $records;
+    }
+
     /** UC29 — Tra cứu tồn kho (theo lô - vị trí, tổng hợp mặt hàng, lịch sử biến động). */
     public function index(): void
     {
@@ -142,7 +157,7 @@ class TonKhoController extends Controller
 
         $this->render('ton-kho/detail', [
             'item'       => $item,
-            'hbtRecords' => HangBatThuong::byStockSlot($maLoHang, $maViTri),
+            'hbtRecords' => $this->withViewableFlag(HangBatThuong::byStockSlot($maLoHang, $maViTri)),
         ], [
             'title'      => '',
             'subtitle'   => '',

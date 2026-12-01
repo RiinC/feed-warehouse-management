@@ -6,28 +6,30 @@ Phiên bản: 30/11/2026 · PHP thuần MVC · MySQL/MariaDB (XAMPP)
 
 | Thành phần | Yêu cầu |
 |---|---|
-| PHP | ≥ 7.4 (khuyến nghị 8.1+; đã kiểm thử 8.2.12) |
+| PHP | ≥ 8.0 (đã kiểm thử 8.2.12) |
 | Extensions | `mysqli`, `mbstring`, `json`, `session` |
-| CSDL | MySQL 5.7+ / MariaDB 10.4+ (đã kiểm thử MariaDB 10.4.32) |
+| CSDL | MariaDB 10.4+ / MySQL 8.0.16+ (cần ràng buộc CHECK; đã kiểm thử MariaDB 10.4.32) |
 | Web server | Apache (XAMPP) hoặc `php -S` cho môi trường dev |
 | PHP CLI | `c:\xampp\php\php.exe` (dùng cho kiểm tra cú pháp & script bảo trì) |
 
 ## 2. Cài đặt từ đầu (môi trường mới)
 
+> **Từ V0.0 chỉ cần MỘT file SQL.** Hướng dẫn từng bước: [`QUICK_START_V0.0.md`](QUICK_START_V0.0.md).
+
 ```bat
 cd /d c:\xampp\htdocs\feedware
-c:\xampp\mysql\bin\mysql.exe -u root -e "CREATE DATABASE feed_wms CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-c:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 feed_wms < database\schema.sql
-c:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 feed_wms < database\seed_data.sql
+c:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\FEEDWARE_V0.0_INSTALL.sql
 ```
+
+`database/FEEDWARE_V0.0_INSTALL.sql` (sinh tự động bởi `database/build_install.php`) gồm: `schema.sql` → `seed_data.sql` → `thong-bao.sql` → toàn bộ migration, và tự tạo CSDL `feed_wms`.
 
 - Cấu hình kết nối: `config/database.php` (`host`, `port`, `database`, `user`, `password`, `charset`).
 - Cấu hình ứng dụng: `config/app.php` (`name`, `tagline`, `per_page`, `debug`).
-- Mở: `http://localhost/feedware/public/` (document root trỏ vào `public/`).
+- Mở: `http://localhost/feedware/` (`.htaccess` ở thư mục gốc tự chuyển vào `public/`; hoặc trỏ document root vào `public/`).
 
 ## 3. Cập nhật CSDL đang chạy (migration)
 
-**Cài đặt mới (khuyến nghị):** `schema.sql` → `seed_data.sql` → **`00_TAT_CA_MIGRATIONS.sql`** (file gộp 14 migration, chạy **một lần**).
+**Cài đặt mới:** import `FEEDWARE_V0.0_INSTALL.sql` (đã gồm toàn bộ migration). `00_TAT_CA_MIGRATIONS.sql` chỉ dùng để **nâng cấp** CSDL cũ chưa áp dụng migration nào.
 
 **CSDL đang chạy:** sao lưu trước, sau đó chạy migration còn thiếu theo thứ tự (hoặc dùng file gộp nếu chưa áp dụng migration nào):
 

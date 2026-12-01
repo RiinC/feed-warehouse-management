@@ -156,3 +156,20 @@
     .print-voucher .pv-sign-name { font-weight: 700; font-size: 11pt; }
 }
 
+
+/* R-11 (01/12/2026): cau CSS cho he class cukcuk-* cua module Kiem ke.
+   Chi bo sung cac class bo cuc/typography chua duoc dinh nghia; KHONG dong vao
+   cac class cukcuk-modal-* (da co style cuc bo trong View va JS dieu khien hien/an). */
+.cukcuk-layout { display: block; }
+.cukcuk-card, .cukcuk-master-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px; }
+.cukcuk-master-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.cukcuk-field-label, .cukcuk-static-label { display: block; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.cukcuk-static-value { font-weight: 600; }
+.cukcuk-static-field { margin-bottom: 12px; }
+.cukcuk-input-control { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; font-size: 14px; }
+textarea.cukcuk-input-control { height: auto; min-height: 72px; padding: 10px 12px; }
+.cukcuk-create-top-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 20px; }
+.cukcuk-clean-tab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+.cukcuk-tab-item { padding: 8px 14px; border-bottom: 2px solid transparent; font-weight: 600; color: var(--muted); cursor: pointer; }
+.cukcuk-tab-item.active, .cukcuk-tab-item.is-active { color: var(--primary); border-bottom-color: var(--primary); }
+.cukcuk-pagination-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }

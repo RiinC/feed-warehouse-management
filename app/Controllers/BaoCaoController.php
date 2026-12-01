@@ -17,16 +17,6 @@ class BaoCaoController extends Controller
         $this->inventory();
     }
 
-    /** Trang FEFO dự kiến trong route hiện có; không triển khai nghiệp vụ tại đây. */
-    public function expiryFefo(): void
-    {
-        $this->render('bao-cao/expiry-fefo', [], [
-            'title' => 'Báo cáo hạn sử dụng theo FEFO',
-            'module' => 'bao-cao',
-            'breadcrumb' => [['Báo cáo', 'bao-cao'], ['Báo cáo hạn sử dụng theo FEFO', null]]
-        ]);
-    }
-
     // =========================================================
     // UC30 - XEM BÁO CÁO TỒN KHO
     // =========================================================

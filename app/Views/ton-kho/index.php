@@ -499,14 +499,13 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
     </div>
 
     <div class="tk-pagination-footer">
-        <div style="font-size: 13px; color: #64748b;">
-            <?php
-            $from = $total > 0 ? ($page - 1) * $perPage + 1 : 0;
-            $to = $mode === 'history' ? $total : min($total, ($page - 1) * $perPage + count($rows));
-            ?>
-            Hiển thị <b><?= $from ?> - <?= $to ?></b> trong tổng số <b><?= $total ?></b> bản ghi
-        </div>
-        <?php if ($mode !== 'history'): ?>
+        <?php if ($mode === 'history'): ?>
+            <div style="font-size: 13px; color: #64748b;">
+                <?php $from = $total > 0 ? 1 : 0; ?>
+                Hiển thị <b><?= $from ?> - <?= $total ?></b> trong tổng số <b><?= $total ?></b> bản ghi
+            </div>
+        <?php else: ?>
+            <?php /* render_pagination đã có dòng tổng kết "Hiển thị x–y trong tổng số N bản ghi" */ ?>
             <?php render_pagination($page, $total, $perPage); ?>
         <?php endif; ?>
     </div>

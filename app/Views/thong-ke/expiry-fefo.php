@@ -40,13 +40,13 @@ render_search_form($fields, $filters, route('bao-cao/han-su-dung'));
     </div>
 
     <?php
-    render_data_table([
-        'maHangHoa'    => ['label' => 'Mã hàng'],
-        'tenHangHoa'   => ['label' => 'Tên hàng'],
-        'loaiHangHoa'  => ['label' => 'Nhóm hàng'],
+    $columns = [
+        // Gộp mã + nhóm vào dưới tên hàng để bảng vừa khung hiển thị (không mất thông tin).
+        'tenHangHoa'   => ['label' => 'Hàng hóa', 'render' => fn($r) => '<strong>' . e((string)$r['tenHangHoa']) . '</strong><br><span class="muted">'
+            . e((string)$r['maHangHoa'] . ' · ' . (string)$r['loaiHangHoa']) . '</span>'],
         'maLoHang'     => ['label' => 'Mã lô'],
         'tenKho'       => ['label' => 'Kho', 'render' => fn($r) => e((string)$r['maKho'] . ' — ' . (string)$r['tenKho'])],
-        'tenViTri'     => ['label' => 'Vị trí', 'render' => fn($r) => e((string)$r['maViTri'] . ' — ' . (string)$r['tenViTri'])],
+        'tenViTri'     => ['label' => 'Vị trí', 'render' => fn($r) => '<span style="white-space:nowrap" title="' . e((string)$r['maViTri']) . '">' . e((string)$r['tenViTri']) . '</span>'],
         'soLuongTon'   => ['label' => 'Tồn (kg)', 'render' => fn($r) => e($qty($r['soLuongTon']))],
         'soLuongCachLy' => ['label' => 'Cách ly', 'render' => fn($r) => e($qty($r['soLuongCachLy']))],
         'ngayHetHan'   => ['label' => 'Hạn sử dụng', 'render' => fn($r) => $r['ngayHetHan'] !== null
@@ -54,10 +54,15 @@ render_search_form($fields, $filters, route('bao-cao/han-su-dung'));
             : '<span class="badge">Không có HSD</span>'],
         'soNgayConLai' => ['label' => 'Còn lại (ngày)', 'render' => fn($r) => $r['soNgayConLai'] === null
             ? '—'
-            : e((string)(int)$r['soNgayConLai'])],
+            : ((int)$r['soNgayConLai'] < 0 ? 'Quá hạn ' . fmt_number(abs((int)$r['soNgayConLai'])) . ' ngày' : e((string)(int)$r['soNgayConLai']))],
         'trangThaiHan' => ['label' => 'Trạng thái', 'render' => fn($r) => '<span class="badge ' . e($badge[$r['trangThaiHan']] ?? 'badge') . '">'
             . e($hanLabels[$r['trangThaiHan']] ?? (string)$r['trangThaiHan']) . '</span>'],
-    ], $rows, [
+    ];
+    // Người dùng bị cố định một kho: cột Kho thừa (cùng quy tắc ẩn bộ lọc Kho) — chỉ hiện khi xem toàn hệ thống.
+    if ($scope !== null) {
+        unset($columns['tenKho']);
+    }
+    render_data_table($columns, $rows, [
         'stt'   => true,
         'empty' => 'Không có dòng tồn nào phù hợp với điều kiện lọc.',
     ]);

@@ -25,6 +25,7 @@ return [
             ['label' => 'Lô hàng', 'icon' => 'layers', 'route' => 'lo-hang'],
             ['label' => 'Tiếp nhận hàng', 'icon' => 'inbox', 'route' => 'tiep-nhan'],
             ['label' => 'Kiểm tra chất lượng', 'icon' => 'clipboard', 'route' => 'chat-luong'],
+            ['label' => 'Gán lô hàng (phân bổ vị trí)', 'icon' => 'link', 'route' => 'gan-lo-hang'],
             ['label' => 'Nhập kho', 'icon' => 'download', 'route' => 'nhap-kho'],
             ['label' => 'Lịch sử nhập kho', 'icon' => 'list', 'route' => 'nhap-kho/history'],
         ],
@@ -33,7 +34,6 @@ return [
         'title' => 'Lưu trữ & điều chuyển',
         'items' => [
             ['label' => 'Vị trí lưu trữ', 'icon' => 'pin', 'route' => 'vi-tri-luu-tru'],
-            ['label' => 'Gán lô hàng', 'icon' => 'link', 'route' => 'gan-lo-hang'],
             ['label' => 'Điều chuyển nội bộ', 'icon' => 'repeat', 'route' => 'dieu-chuyen'],
         ],
     ],

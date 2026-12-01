@@ -82,3 +82,17 @@ Người lập chọn lô + vị trí nguồn + vị trí đích + số lượng
 | Phương án xử lý | Chờ duyệt → Đang xử lý (đã duyệt) → Hoàn tất / Từ chối |
 
 Mọi chuyển trạng thái đều kiểm trạng thái nguồn tại backend; lịch sử biến động tồn nằm trong `LichSuBienDongTonKho` (không sửa/xoá được). Lịch sử phê duyệt chi tiết dùng cột người duyệt/ngày duyệt trên phiếu (theo quyết định Q10, chưa tách bảng riêng).
+
+---
+
+## Cập nhật 01/12/2026 — quy trình đã chốt với chủ dự án (thay thế mọi mô tả cũ trái ngược ở trên)
+
+| Nghiệp vụ | Người thực hiện | Người duyệt | Ghi chú |
+|---|---|---|---|
+| **Xuất kho** — Yêu cầu xuất kho (YCXK) | **Nhân viên kho** lập (Quản lý kho vẫn được lập) | **Quản lý kho** duyệt YCXK cùng kho (không tự duyệt YCXK do chính mình lập) | UC18–UC21 |
+| **Xuất kho** — Phiếu xuất | **Quản lý kho** chọn lô FEFO, chấp nhận đề xuất FEFO và **lập phiếu xuất** (trạng thái *Chờ duyệt*, chưa trừ tồn) | **Ban giám đốc** duyệt → tồn bị trừ + sổ cái; YCXK chuyển *Đã xuất kho* | UC22–UC23. Nhân viên kho **không** lập phiếu xuất |
+| **Kiểm kê** — Phương án xử lý chênh lệch | **Nhân viên kho (trưởng đoàn kiểm kê)** hoặc **Quản lý kho** đề xuất | **Ban giám đốc** phê duyệt/từ chối | Thông báo gửi BGĐ khi có đề xuất; thông báo lại cho người đề xuất + QL kho khi được duyệt |
+| **Kiểm kê** — Thi hành điều chỉnh tồn | **Quản lý kho** (sau khi BGĐ đã duyệt; thi hành đúng một lần) | — | `PhieuDieuChinhTonKho` + 1 bút toán |
+| **Nhập kho** | QC (đạt) → **Phân bổ lô vào vị trí** (Gán lô hàng, *chưa đổi tồn*) → **Nhập kho chính thức** (Nhập kho: tồn tăng đúng tại các vị trí đã phân bổ, mỗi vị trí 1 bút toán) | — | Không thể nhập kho khi chưa phân bổ đủ; tổng phân bổ phải đúng bằng số lượng nhập (kg). Phân bổ chờ nhập có thể hủy trước khi nhập kho |
+
+Ma trận quyền tương ứng (`config/permissions.php`): `kiem-ke.propose` = Quản lý kho + Nhân viên kho; `kiem-ke.approve` = Ban giám đốc; `kiem-ke.discrepancy` (xem trang xử lý) = QL kho + NV kho + BGĐ; `kiem-ke.handle` = QL kho (trả lại/xác nhận/hủy biên bản, thi hành); `xuat-kho.fefo` và `xuat-kho.issue` = Quản lý kho; `xuat-kho.issue-approve` = Ban giám đốc.

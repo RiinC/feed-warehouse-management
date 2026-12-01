@@ -62,7 +62,7 @@ $coTheChot = !in_array(false, $moc, true) && $bb['trangThai'] === 'Đang kiểm 
 <div class="card">
     <div class="card-head">
         <h2>Chênh lệch cần xử lý</h2>
-        <a class="link-btn" href="<?= e(route('kiem-ke/reconcile', ['ma' => $bb['maBienBanKiemKe']])) ?>">Quay lại đối chiếu</a>
+        <?php if (can('kiem-ke', 'reconcile')): ?><a class="link-btn" href="<?= e(route('kiem-ke/reconcile', ['ma' => $bb['maBienBanKiemKe']])) ?>">Quay lại đối chiếu</a><?php endif; ?>
     </div>
     <div class="table-wrap">
         <table class="table">
@@ -107,10 +107,14 @@ $coTheChot = !in_array(false, $moc, true) && $bb['trangThai'] === 'Đang kiểm 
                     </td>
                     <td>
                         <?php if ($cl === null): ?>
-                            <a class="link-btn" href="<?= e(route('kiem-ke/reconcile', ['ma' => $bb['maBienBanKiemKe']])) ?>">Đối chiếu trước</a>
+                            <?php if (can('kiem-ke', 'reconcile')): ?>
+                                <a class="link-btn" href="<?= e(route('kiem-ke/reconcile', ['ma' => $bb['maBienBanKiemKe']])) ?>">Đối chiếu trước</a>
+                            <?php else: ?>
+                                <span class="muted small">Chờ Quản lý kho đối chiếu</span>
+                            <?php endif; ?>
                         <?php elseif ($conHieuLuc): ?>
                             <span class="muted small">Đang xử lý</span>
-                        <?php elseif (can('kiem-ke', 'handle')): ?>
+                        <?php elseif (can('kiem-ke', 'propose')): ?>
                             <form class="inline-form" method="post" action="<?= e(route('kiem-ke/propose')) ?>">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">
@@ -170,7 +174,7 @@ $coTheChot = !in_array(false, $moc, true) && $bb['trangThai'] === 'Đang kiểm 
                     </td>
                     <td><?= proposal_status_badge($pa['trangThai']) ?></td>
                     <td>
-                        <?php if ($pa['trangThai'] === 'Chờ xử lý' && can('kiem-ke', 'handle')): ?>
+                        <?php if ($pa['trangThai'] === 'Chờ xử lý' && can('kiem-ke', 'approve')): ?>
                             <form class="inline-form" method="post" action="<?= e(route('kiem-ke/approve')) ?>">
                                 <?= csrf_field() ?>
                                 <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">

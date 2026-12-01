@@ -13,7 +13,7 @@ function render_search_form(array $fields, array $values = [], string $action = 
     }
     foreach ($fields as $name => $f) {
         $type = $f['type'] ?? 'text';
-        $val = (string)($values[$name] ?? '' );
+        $val = is_scalar($values[$name] ?? '') ? (string)($values[$name] ?? '') : '';
         echo '<div class="field"><label for="f_' . e($name) . '">' . e($f['label'] ?? $name) . '</label>';
         $attrs = '';
         foreach (($f['attrs'] ?? []) as $an => $av) {

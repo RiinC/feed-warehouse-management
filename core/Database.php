@@ -18,7 +18,8 @@ final class Database
             self::$conn->set_charset($c['charset']);
         } catch (\mysqli_sql_exception $ex) {
             http_response_code(500);
-            exit('Không kết nối được cơ sở dữ liệu. Hãy import database/schema.sql và kiểm tra config/database.php.');
+            error_log('[FeedWare] Không kết nối được CSDL: ' . $ex->getMessage());
+            exit('Không kết nối được cơ sở dữ liệu. Hãy bật MySQL, import database/FEEDWARE_V0.0_INSTALL.sql và kiểm tra config/database.php.');
         }
         return self::$conn;
     }

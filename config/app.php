@@ -4,6 +4,7 @@
  */
 return [
     'name'         => 'FeedWare',
+    'version'      => '0.0',         // FeedWare V0.0 — First Stable Release (xem file VERSION)
     'tagline'      => 'Quản lý kho nhà máy sản xuất thức ăn chăn nuôi',
     'short_name'   => 'FW',
     'timezone'     => 'Asia/Ho_Chi_Minh',

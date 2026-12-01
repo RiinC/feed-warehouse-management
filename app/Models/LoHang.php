@@ -319,7 +319,9 @@ class LoHang extends Model
                 hh.donViTinhChuan AS donViTinh, hh.heSoQuyDoi,
                 ptn.ngayTiepNhan AS thoiGianTiepNhan,
                 lh.trangThaiVongDoi, lh.trangThaiQC,
-                'Chờ nhập kho' AS trangThaiLo,
+                lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) AS tongKg,
+                (SELECT IFNULL(SUM(lk.soLuongPhanBo), 0) FROM LuuKho lk WHERE lk.maLoHang = lh.maLoHang AND lk.maPhieuNhapKho IS NULL) AS daPhanBoKg,
+                IF((SELECT IFNULL(SUM(lk.soLuongPhanBo), 0) FROM LuuKho lk WHERE lk.maLoHang = lh.maLoHang AND lk.maPhieuNhapKho IS NULL) > 0, 'Đã phân bổ, chờ nhập kho', 'Chờ phân bổ vị trí') AS trangThaiLo,
                 lh.trangThaiQC AS trangThaiChatLuong,
                 ptn.maPhieuGiao, ptn.maXuong, ptn.ghiChu,
                 k.maKho, k.tenKho, k.loaiKho
@@ -710,8 +712,86 @@ class LoHang extends Model
         return [$where, $params];
     }
 
-    /** @return array<int,array> Danh sách lô đã nhập kho nhưng chưa phân bổ đủ vị trí. */
+    /** Lô đã đạt QC, chưa có phiếu nhập kho (không hủy) => phải phân bổ vị trí TRƯỚC khi nhập kho chính thức. */
+    public static function isAwaitingAllocation(array $lot): bool
+    {
+        if ((string)$lot['trangThaiVongDoi'] !== 'Đã tạo') {
+            return false;
+        }
+        return !static::one("SELECT 1 AS x FROM ChiTietPhieuNhapKho ct JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho
+            WHERE ct.maLoHang = ? AND pn.trangThai <> 'Đã hủy' LIMIT 1", [(string)$lot['maLoHang']]);
+    }
+
+    /** Tổng số lượng của lô quy đổi kg (số lượng tiếp nhận × hệ số quy đổi). */
+    public static function totalKg(array $lot, array $hh): float
+    {
+        $heSo = (string)$hh['donViTinhChuan'] === 'kg' ? 1.0 : (float)$hh['heSoQuyDoi'];
+        return round((float)$lot['soLuongBanDau'] * $heSo, 6);
+    }
+
+    /** Số kg đã phân bổ CHỜ NHẬP của lô (LuuKho chưa gắn phiếu nhập). */
+    public static function pendingKg(string $maLoHang): float
+    {
+        return (float)(static::one('SELECT IFNULL(SUM(soLuongPhanBo), 0) AS s FROM LuuKho WHERE maLoHang = ? AND maPhieuNhapKho IS NULL', [$maLoHang])['s'] ?? 0);
+    }
+
+    /** Các dòng phân bổ chờ nhập của lô (kèm tên vị trí/khu vực). */
+    public static function pendingAllocations(string $maLoHang): array
+    {
+        return static::all('SELECT lk.maLuuKho, lk.maViTri, lk.soLuongPhanBo, lk.thoiDiemPhanBo, v.tenViTri, k.tenKhuVuc
+            FROM LuuKho lk JOIN ViTriLuuTru v ON v.maViTri = lk.maViTri JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
+            WHERE lk.maLoHang = ? AND lk.maPhieuNhapKho IS NULL ORDER BY lk.maLuuKho', [$maLoHang]);
+    }
+
+    /** Lô chờ phân bổ của một kho (QC đạt, chưa nhập kho, còn phần chưa phân bổ). $scope null = mọi kho. */
+    public static function pendingLots(?string $scope, string $q = ''): array
+    {
+        $sql = "SELECT lh.maLoHang, lh.maHangHoa, lh.ngaySanXuat, lh.ngayHetHan, lh.soLuongBanDau, lh.trangThaiQC, lh.trangThaiVongDoi,
+                hh.tenHangHoa, hh.donViTinhChuan, hh.heSoQuyDoi, hh.loaiHangHoa, k.maKho, k.tenKho,
+                lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) AS daNhap,
+                0 AS daCt, IFNULL(lk.daPb, 0) AS daPhanBo,
+                lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) - IFNULL(lk.daPb, 0) AS conLai
+            FROM LoHang lh
+            JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
+            JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+            JOIN Kho k ON k.trangThai = 'Đang hoạt động'
+            LEFT JOIN (SELECT maLoHang, SUM(soLuongPhanBo) AS daPb FROM LuuKho WHERE maPhieuNhapKho IS NULL GROUP BY maLoHang) lk ON lk.maLoHang = lh.maLoHang
+            WHERE lh.trangThaiQC IN ('Đã đạt chuẩn', 'Đạt') AND lh.trangThaiVongDoi = 'Đã tạo' AND lh.ngayHetHan >= CURDATE()
+              AND ptn.trangThai NOT IN ('Đã hủy', 'Đã từ chối tiếp nhận')
+              AND k.loaiKho IN ('Nguyên liệu', 'Thành phẩm', 'Tổng hợp')
+              AND k.loaiKho IN ('Tổng hợp', CASE WHEN hh.loaiHangHoa = 'Bán thành phẩm' THEN 'Nguyên liệu' ELSE hh.loaiHangHoa END)
+              AND NOT EXISTS (SELECT 1 FROM ChiTietPhieuNhapKho ct JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho
+                              WHERE ct.maLoHang = lh.maLoHang AND pn.trangThai <> 'Đã hủy')
+              AND lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) - IFNULL(lk.daPb, 0) > 0.000001";
+        $p = [];
+        if ($scope !== null && $scope !== '') {
+            $sql .= ' AND k.maKho = ?';
+            $p[] = $scope;
+        }
+        if ($q !== '') {
+            $sql .= ' AND (lh.maLoHang LIKE ? OR hh.tenHangHoa LIKE ?)';
+            $p[] = '%' . $q . '%';
+            $p[] = '%' . $q . '%';
+        }
+        return static::all($sql . ' ORDER BY lh.ngayHetHan, lh.maLoHang LIMIT 300', $p);
+    }
+
+    /** @return array<int,array> Lô chờ phân bổ (chưa nhập kho) + lô đã nhập kho nhưng chưa phân bổ đủ vị trí (dữ liệu cũ). */
     public static function candidates(array $f, int $page, int $perPage, ?string $scope): array
+    {
+        $pending = self::pendingLots($scope, (string)($f['q'] ?? ''));
+        foreach ($pending as &$pr) {
+            $pr['viTriHienTai'] = 'Chờ nhập kho · đã phân bổ ' . rtrim(rtrim(number_format((float)$pr['daPhanBo'], 2, '.', ''), '0'), '.') . ' kg';
+            $pr['choNhap'] = 1;
+        }
+        unset($pr);
+        [$legacyRows] = self::legacyCandidates($f, 1, 300, $scope);
+        $all = array_merge($pending, $legacyRows);
+        return [array_slice($all, max(0, ($page - 1) * $perPage), $perPage), count($all)];
+    }
+
+    /** @return array<int,array> Lô đã nhập kho nhưng chưa phân bổ đủ vị trí (luồng cũ: tồn đang ở khu tiếp nhận tạm). */
+    private static function legacyCandidates(array $f, int $page, int $perPage, ?string $scope): array
     {
         [$where, $params] = self::candidateWhere($scope, (string)($f['q'] ?? ''));
         $total = (int)(static::one("SELECT COUNT(*) AS c " . self::candidateFrom() . " WHERE $where", $params)['c'] ?? 0);
@@ -736,6 +816,11 @@ $rows = static::all($sql, $p2);
 
     /** Toàn bộ lựa chọn cho form gán lô (tối đa 300). */
     public static function candidateOptions(?string $scope): array
+    {
+        return array_merge(self::pendingLots($scope, ''), self::legacyOptions($scope));
+    }
+
+    private static function legacyOptions(?string $scope): array
     {
         [$where, $params] = self::candidateWhere($scope, '');
         $sql = "SELECT l.maLoHang, l.maHangHoa, l.ngayHetHan, hh.tenHangHoa, hh.donViTinhChuan, phk.maKho, kh.tenKho,

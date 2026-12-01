@@ -6,6 +6,7 @@ use App\Models\ChenhLechKiemKe;
 use App\Models\DanhMuc;
 use App\Models\KetQuaKiemKe;
 use App\Models\MaChungTu;
+use App\Models\NhanVien;
 use App\Models\PhieuDieuChinhTonKho;
 use App\Models\PhuongAnXuLy;
 use App\Models\ThongBao;
@@ -173,10 +174,7 @@ class KiemKeController extends Controller
                 redirect('kiem-ke');
                 return;
             }
-            $_SESSION['submitted_form_tokens'][] = $formToken;
-            if (count($_SESSION['submitted_form_tokens']) > 50) {
-                array_shift($_SESSION['submitted_form_tokens']);
-            }
+            // R-07: token chi duoc danh dau sau khi luu thanh cong.
         }
 
         try {
@@ -199,6 +197,7 @@ class KiemKeController extends Controller
                 );
             }
 
+            if ($formToken !== '') { $_SESSION['submitted_form_tokens'][] = $formToken; if (count($_SESSION['submitted_form_tokens']) > 50) { array_shift($_SESSION['submitted_form_tokens']); } }
             $this->flash('success', 'Đã lập biên bản kiểm kê ' . $ma . ' thành công.');
             redirect('kiem-ke/detail?ma=' . rawurlencode($ma));
         } catch (\RuntimeException $ex) {
@@ -215,6 +214,11 @@ class KiemKeController extends Controller
         }
 
         $ma = (string)Request::get('ma');
+        if ($ma === '') {
+            $this->flash('info', 'Hãy chọn một biên bản kiểm kê (mở chi tiết biên bản → "Xử lý chênh lệch").');
+            redirect('kiem-ke');
+            return;
+        }
         $bb = BienBanKiemKe::find($ma);
         $userKho = $this->warehouseScope();
         if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
@@ -530,6 +534,11 @@ class KiemKeController extends Controller
     public function reconcile(): void
     {
         $ma = (string)Request::get('ma');
+        if ($ma === '') {
+            $this->flash('info', 'Hãy chọn một biên bản kiểm kê (mở chi tiết biên bản → "Xử lý chênh lệch").');
+            redirect('kiem-ke');
+            return;
+        }
         $bb = BienBanKiemKe::find($ma);
         $userKho = $this->warehouseScope();
         if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
@@ -558,10 +567,43 @@ class KiemKeController extends Controller
         ]);
     }
 
+    /** Gửi thông báo cho danh sách người nhận; lỗi thông báo không làm hỏng nghiệp vụ đã commit. */
+    private function notifyDiscrepancy(array $staffIds, string $title, string $message, string $ma, string $type): void
+    {
+        try {
+            foreach (array_unique(array_filter($staffIds)) as $sid) {
+                ThongBao::notifyUser((string)$sid, $title, $message, 'kiem-ke/handle-discrepancy?ma=' . rawurlencode($ma), $type);
+            }
+        } catch (\Throwable $ex) {
+            error_log('[FeedWare] Không gửi được thông báo kiểm kê: ' . $ex->getMessage());
+        }
+    }
+
+    /**
+     * UC26/UC27: biên bản phải tồn tại, thuộc phạm vi kho người dùng, và dòng chênh lệch/phương án được gửi
+     * lên phải THỰC SỰ thuộc biên bản đó (chống ghép tham số chéo kho). Trả true nếu hợp lệ; ngược lại đã redirect.
+     */
+    private function guardDiscrepancyScope(string $ma, string $maPhuongAn = '', string $maChenhLech = ''): bool
+    {
+        $userKho = $this->warehouseScope();
+        $ok = $ma !== '' && BienBanKiemKe::find($ma)
+            && BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)
+            && ($maPhuongAn === '' || PhuongAnXuLy::inBienBan($maPhuongAn, $ma))
+            && ($maChenhLech === '' || PhuongAnXuLy::discrepancyInBienBan($maChenhLech, $ma));
+        if (!$ok) {
+            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này hoặc dữ liệu gửi lên không thuộc biên bản.');
+            redirect('kiem-ke');
+        }
+        return (bool)$ok;
+    }
+
     /** UC26 — Lưu kết quả đối chiếu cho các dòng chênh lệch. */
     public function saveReconcile(): void
     {
         $ma = (string)Request::post('ma');
+        if (!$this->guardDiscrepancyScope($ma)) {
+            return;
+        }
         $isAjax = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest') || Request::post('is_ajax') === '1';
 
         try {
@@ -601,6 +643,11 @@ class KiemKeController extends Controller
     public function handleDiscrepancy(): void
     {
         $ma = (string)Request::get('ma');
+        if ($ma === '') {
+            $this->flash('info', 'Hãy chọn một biên bản kiểm kê (mở chi tiết biên bản → "Xử lý chênh lệch").');
+            redirect('kiem-ke');
+            return;
+        }
         $bb = BienBanKiemKe::find($ma);
         $userKho = $this->warehouseScope();
         if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
@@ -632,15 +679,14 @@ class KiemKeController extends Controller
     public function propose(): void
     {
         $ma = (string)Request::post('ma');
-        $userKho = $this->warehouseScope();
-        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
-            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
-            redirect('kiem-ke');
+        if (!$this->guardDiscrepancyScope($ma, '', (string)Request::post('maChenhLech'))) {
             return;
         }
         try {
             $maPhuongAn = PhuongAnXuLy::propose($_POST, Auth::staffId());
-            $this->flash('success', 'Đã tạo phương án ' . $maPhuongAn . ' (chờ phê duyệt).');
+            $this->notifyDiscrepancy(NhanVien::activeIdsByRoles(ROLE_DIRECTOR, Auth::staffId()), 'Phương án xử lý chênh lệch kiểm kê chờ phê duyệt',
+                'Phương án ' . $maPhuongAn . ' (biên bản ' . $ma . ') đang chờ Ban giám đốc phê duyệt.', $ma, 'warning');
+            $this->flash('success', 'Đã tạo phương án ' . $maPhuongAn . ' và gửi Ban giám đốc phê duyệt.');
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
         }
@@ -651,15 +697,14 @@ class KiemKeController extends Controller
     public function approveProposal(): void
     {
         $ma = (string)Request::post('ma');
-        $userKho = $this->warehouseScope();
-        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
-            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
-            redirect('kiem-ke');
+        if (!$this->guardDiscrepancyScope($ma, (string)Request::post('maPhuongAn'))) {
             return;
         }
         try {
-            PhuongAnXuLy::approve((string)Request::post('maPhuongAn'), Auth::staffId(), (string)Request::post('yKien'));
-            $this->flash('success', 'Đã phê duyệt phương án. Có thể thi hành để cập nhật tồn kho.');
+            $pa = PhuongAnXuLy::approve((string)Request::post('maPhuongAn'), Auth::staffId(), (string)Request::post('yKien'));
+            $this->notifyDiscrepancy(array_merge([(string)($pa['maNhanVienDeXuat'] ?? '')], NhanVien::activeIdsByRoles(ROLE_MANAGER, Auth::staffId())), 'Phương án kiểm kê đã được phê duyệt',
+                'Phương án ' . $pa['maPhuongAn'] . ' (biên bản ' . $ma . ') đã được duyệt; Quản lý kho có thể thi hành.', $ma, 'success');
+            $this->flash('success', 'Đã phê duyệt phương án. Quản lý kho có thể thi hành để cập nhật tồn kho.');
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
         }
@@ -670,10 +715,7 @@ class KiemKeController extends Controller
     public function rejectProposal(): void
     {
         $ma = (string)Request::post('ma');
-        $userKho = $this->warehouseScope();
-        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
-            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
-            redirect('kiem-ke');
+        if (!$this->guardDiscrepancyScope($ma, (string)Request::post('maPhuongAn'))) {
             return;
         }
         try {
@@ -689,10 +731,7 @@ class KiemKeController extends Controller
     public function executeProposal(): void
     {
         $ma = (string)Request::post('ma');
-        $userKho = $this->warehouseScope();
-        if ($userKho !== null && $ma !== '' && !BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
-            $this->flash('error', 'Bạn không phụ trách kho của biên bản kiểm kê này.');
-            redirect('kiem-ke');
+        if (!$this->guardDiscrepancyScope($ma, (string)Request::post('maPhuongAn'))) {
             return;
         }
         try {

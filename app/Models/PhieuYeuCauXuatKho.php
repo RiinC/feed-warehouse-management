@@ -390,7 +390,7 @@ class PhieuYeuCauXuatKho extends Model
                 return ['error' => 'Hệ số quy đổi của hàng hóa không hợp lệ.', 'data' => [], 'lines' => []];
             }
             $qtyKg = round($unit === 'kg' ? $qty : $qty * $coefficient, 6);
-            $availableKg = round((float)$product['availableKg'], 6);
+            $availableKg = round((float)(static::availableKgForKho($maHang) ?? $product['availableKg']), 6); // R-01: khả dụng theo kho của người lập
             if ($qtyKg > $availableKg + 0.000001) {
                 $availableText = xuat_kho_number($availableKg);
                 return ['error' => 'Số lượng xuất không được vượt quá số lượng tồn kho khả dụng (' . $availableText . ' kg).', 'data' => [], 'lines' => []];
@@ -424,8 +424,14 @@ class PhieuYeuCauXuatKho extends Model
         ];
     }
 
+    /** R-01: kho đang làm việc của người lập yêu cầu (dùng để tính tồn khả dụng theo kho). */
+    private static function currentStaffKho(): string { $sid = \Core\Auth::staffId(); if ($sid === '') { return ''; } $r = static::one('SELECT maKho FROM NhanVien WHERE maNhanVien = ?', [$sid]); return (string)($r['maKho'] ?? ''); }
+
+    /** R-01: tồn khả dụng thật của hàng hóa trong kho của người lập = ton - daGiu - cachLy. */
+    private static function availableKgForKho(string $maHangHoa): ?float { $kho = self::currentStaffKho(); if ($kho === '') { return null; } $r = static::one('SELECT COALESCE(SUM(GREATEST(0, t.soLuongTon - t.soLuongDaGiu - t.soLuongCachLy)), 0) AS kg FROM TonKho t JOIN LoHang l ON l.maLoHang = t.maLoHang JOIN ViTriLuuTru vt ON vt.maViTri = t.maViTri JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE l.maHangHoa = ? AND kv.maKho = ? AND (t.soLuongTon - t.soLuongDaGiu - t.soLuongCachLy) > 0.000001 AND l.ngayHetHan >= CURDATE() AND l.trangThaiQC = ? AND l.trangThaiVongDoi NOT IN (?, ?, ?, ?)', [$maHangHoa, $kho, 'Đã đạt chuẩn', 'Đang cách ly', 'Đã xuất hết', 'Đã thanh lý', 'Đã tiêu hủy']); return (float)($r['kg'] ?? 0); }
+
     /** Kiểm tra lại tồn kho trong transaction trước khi lưu yêu cầu. */
-    private static function checkAvailableInTransaction(array $lines): void
+    private static function checkAvailableInTransaction(array $lines, string $maKho = ''): void
     {
         $requestedKg = [];
         foreach ($lines as $line) {
@@ -458,7 +464,8 @@ class PhieuYeuCauXuatKho extends Model
             );
             $availableKg = 0.0;
             foreach ($rows as $row) {
-                $availableKg += (float)$row['soLuongTon'] - (float)$row['soLuongCachLy'];
+                if (!ViTriLuuTru::belongsToKho((string)$row['maViTri'], $maKho)) { continue; }
+            $availableKg += max(0.0, (float)$row['soLuongTon'] - (float)$row['soLuongDaGiu'] - (float)$row['soLuongCachLy']);
             }
             if ($qtyKg > round($availableKg, 6) + 0.000001) {
                 throw new \RuntimeException('Số lượng xuất không được vượt quá số lượng tồn kho khả dụng (' . xuat_kho_number($availableKg) . ' kg).');
@@ -482,7 +489,7 @@ class PhieuYeuCauXuatKho extends Model
         }
 
         return static::transaction(function () use ($data, $lines, $staffId, $maKho) {
-            self::checkAvailableInTransaction($lines);
+            self::checkAvailableInTransaction($lines, $maKho);
             $id = self::nextCode();
 
             static::exec(
@@ -517,8 +524,8 @@ class PhieuYeuCauXuatKho extends Model
     public static function update(string $id, array $data, array $lines): void
     {
         static::transaction(function () use ($id, $data, $lines) {
-            self::checkAvailableInTransaction($lines);
             $row = self::findForUpdate($id);
+            self::checkAvailableInTransaction($lines, (string)($row['maKho'] ?? ''));
             if (!$row) {
                 throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.');
             }
@@ -558,6 +565,9 @@ class PhieuYeuCauXuatKho extends Model
      * $isDirector: người duyệt là Ban giám đốc (duyệt được mọi kho).
      * Yêu cầu do Quản lý kho lập chỉ Ban giám đốc được duyệt.
      */
+    /** R-01b: Hủy yêu cầu xuất kho (Chờ duyệt / Đã duyệt) khi chưa phát sinh phiếu xuất. Giải phóng giữ chỗ FEFO. */
+    public static function cancel(string $id, string $staffId, string $lyDo = '', ?string $scopeKho = null): void { static::transaction(function () use ($id, $staffId, $lyDo, $scopeKho) { $row = self::findForUpdate($id); if (!$row) { throw new \RuntimeException('Không tìm thấy yêu cầu xuất kho.'); } if ($scopeKho !== null && $scopeKho !== '' && (string)$row['maKho'] !== $scopeKho) { throw new \RuntimeException('Bạn chỉ được hủy yêu cầu thuộc kho mình phụ trách.'); } if (!in_array((string)$row['trangThai'], [self::STATUS_PENDING, self::STATUS_APPROVED], true)) { throw new \RuntimeException('Chỉ được hủy yêu cầu ở trạng thái Chờ duyệt hoặc Đã duyệt.'); } $slip = static::one('SELECT maPhieuXuat FROM PhieuXuatKho WHERE maYeuCauXuat = ? LIMIT 1', [$id]); if ($slip) { throw new \RuntimeException('Yêu cầu đã phát sinh phiếu xuất ' . $slip['maPhieuXuat'] . ' nên không thể hủy; hãy hủy phiếu xuất trước.'); } foreach (static::all('SELECT maDeXuat, maLoHang, maViTri, soLuongDeXuat FROM DeXuatLoHang WHERE maYeuCauXuat = ? AND trangThai = ?', [$id, 'Đã giữ chỗ']) as $g) { static::exec('UPDATE DeXuatLoHang SET trangThai = ? WHERE maDeXuat = ?', ['Đã hủy', $g['maDeXuat']]); static::exec('UPDATE TonKho SET soLuongDaGiu = GREATEST(0, soLuongDaGiu - ?), ngayCapNhatCuoi = NOW() WHERE maLoHang = ? AND maViTri = ?', [(float)$g['soLuongDeXuat'], $g['maLoHang'], $g['maViTri']]); } static::exec('UPDATE PhieuYeuCauXuatKho SET trangThai = ? WHERE maYeuCauXuat = ?', ['Đã hủy', $id]); }); }
+
     public static function approve(string $id, string $staffId, ?string $scopeKho = null, bool $isDirector = false): void
     {
         static::transaction(function () use ($id, $staffId, $scopeKho, $isDirector) {

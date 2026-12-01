@@ -39,7 +39,7 @@ class KetQuaKiemKe extends Model
             throw new \RuntimeException('Chỉ nhân viên được phân công phụ trách kiểm kê (' . ($bb['tenTruongDoan'] ?? $bb['maNhanVienTruongDoan']) . ') mới có quyền ghi nhận kết quả.');
         }
 
-        return static::transaction(function () use ($in, $ma, $maNhanVien) {
+        return static::transaction(function () use ($in, $ma, $maNhanVien, $bb) {
             $existing = [];
             foreach (static::all('SELECT * FROM KetQuaKiemKe WHERE maBienBanKiemKe = ?', [$ma]) as $r) {
                 $existing[$r['maLoHang'] . '|' . $r['maViTri']] = $r;
@@ -85,6 +85,7 @@ class KetQuaKiemKe extends Model
                     continue;
                 }
 
+                                if (BienBanKiemKe::positionInScope($bb, $maViTri) === false) { $out['errors'][] = 'Vị trí ' . $maViTri . ' không thuộc phạm vi biên bản ' . $ma . '.'; continue; }
                 $soLuongThucTe = $parsedThucTe;
                 $cur = $existing[$key] ?? null;
 
@@ -106,13 +107,13 @@ class KetQuaKiemKe extends Model
                 } else {
                     // F-03: số liệu sổ sách lấy từ ảnh chụp tại thời điểm lập biên bản.
                     // Nếu biên bản cũ chưa có ảnh chụp, chụp ngay trước khi ghi nhận dòng đầu tiên.
-                    $curSoSach = null;
+                    $curSoSach = 0.0;
                     $snap = static::one(
                         'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
                          WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
                         [$ma, $maLoHang, $maViTri]
                     );
-                    if (!$snap) {
+                    if (true) { // R-06: chup mot lan neu bien ban cu chua co snapshot (captureSnapshot bo qua khi da co)
                         BienBanKiemKe::captureSnapshot($ma);
                         $snap = static::one(
                             'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
@@ -128,7 +129,7 @@ class KetQuaKiemKe extends Model
                             'SELECT soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? LIMIT 1',
                             [$maLoHang, $maViTri]
                         );
-                        $curSoSach = $tk ? (float)$tk['soLuongTon'] : $rawSoSach;
+                        $curSoSach = 0.0;
                     }
 
                     $kqCode = MaChungTu::next('KetQuaKiemKe');
