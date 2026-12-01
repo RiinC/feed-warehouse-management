@@ -244,6 +244,7 @@ class BienBanKiemKe extends Model
             return [
                 'soViTri' => 0, 'viTriDaKiem' => 0, 'soDong' => 0, 'soDaGhi' => 0, 'soChenhLech' => 0,
                 'soChuaDoiChieu' => 0, 'soChuaDeXuat' => 0, 'soTuChoi' => 0, 'soDaXuLy' => 0,
+                'soChuaXuLy' => 0,
             ];
         }
 
@@ -264,6 +265,11 @@ class BienBanKiemKe extends Model
             [$bb['maKho'], $bb['maKhuVuc'], $bb['maKhuVuc'], $bb['maViTri'], $bb['maViTri']]
         )['c'] ?? 0);
 
+        /*
+         * Các trạng thái phương án chấp nhận cả NHÃN CŨ trong dữ liệu legacy
+         * ('Đã thi hành' = 'Hoàn tất', 'Đã từ chối' = 'Từ chối') — xem PROPOSAL_STATUS_REVERSE_MAP.
+         * Nếu chỉ so sánh nhãn chuẩn, biên bản cũ đã thi hành xong sẽ bị chặn xác nhận hoàn thành.
+         */
         $sql = "SELECT
             (SELECT COUNT(*) FROM KetQuaKiemKe WHERE maBienBanKiemKe = ?) AS soDaGhi,
             (SELECT COUNT(DISTINCT maViTri) FROM KetQuaKiemKe WHERE maBienBanKiemKe = ?) AS viTriDaKiem,
@@ -274,18 +280,25 @@ class BienBanKiemKe extends Model
                 WHERE q.maBienBanKiemKe = ? AND NOT EXISTS (SELECT 1 FROM PhuongAnXuLy p WHERE p.maChenhLech = c.maChenhLech)) AS soChuaDeXuat,
             (SELECT COUNT(*) FROM KetQuaKiemKe q JOIN ChenhLechKiemKe c ON c.maKetQuaKiemKe = q.maKetQuaKiemKe
                 JOIN PhuongAnXuLy p ON p.maChenhLech = c.maChenhLech
-                WHERE q.maBienBanKiemKe = ? AND p.trangThai = 'Từ chối') AS soTuChoi,
+                WHERE q.maBienBanKiemKe = ? AND p.trangThai IN ('Từ chối', 'Đã từ chối')) AS soTuChoi,
             (SELECT COUNT(*) FROM KetQuaKiemKe q JOIN ChenhLechKiemKe c ON c.maKetQuaKiemKe = q.maKetQuaKiemKe
                 JOIN PhuongAnXuLy p ON p.maChenhLech = c.maChenhLech
-                WHERE q.maBienBanKiemKe = ? AND p.trangThai = 'Hoàn tất') AS soDaXuLy";
+                WHERE q.maBienBanKiemKe = ? AND p.trangThai IN ('Hoàn tất', 'Đã thi hành')) AS soDaXuLy,
+            (SELECT COUNT(*) FROM KetQuaKiemKe q
+                WHERE q.maBienBanKiemKe = ? AND ABS(q.chenhLech) > 0.000001
+                  AND NOT EXISTS (SELECT 1 FROM ChenhLechKiemKe c
+                                  JOIN PhuongAnXuLy p ON p.maChenhLech = c.maChenhLech
+                                  WHERE c.maKetQuaKiemKe = q.maKetQuaKiemKe
+                                    AND p.trangThai IN ('Hoàn tất', 'Đã thi hành'))) AS soChuaXuLy";
 
-        $r = static::one($sql, array_fill(0, 7, $ma));
+        $r = static::one($sql, array_fill(0, 8, $ma));
         return array_merge([
             'soViTri' => $soViTri,
             'soDong'  => $soDong,
         ], $r ?: [
             'soDaGhi' => 0, 'viTriDaKiem' => 0, 'soChenhLech' => 0,
             'soChuaDoiChieu' => 0, 'soChuaDeXuat' => 0, 'soTuChoi' => 0, 'soDaXuLy' => 0,
+            'soChuaXuLy' => 0,
         ]);
     }
 
@@ -792,6 +805,12 @@ class BienBanKiemKe extends Model
             }
             if ($bb['trangThai'] !== 'Đang xử lý') {
                 throw new \RuntimeException('Chỉ có thể xác nhận hoàn thành khi biên bản đang ở trạng thái "Chờ xác nhận".');
+            }
+
+            // Chỉ chốt được khi toàn bộ dòng chênh lệch đã xử lý xong (phương án ở trạng thái 'Hoàn tất').
+            $soChuaXuLy = (int)(self::progress($ma)['soChuaXuLy'] ?? 0);
+            if ($soChuaXuLy > 0) {
+                throw new \RuntimeException('Còn ' . $soChuaXuLy . ' dòng chênh lệch chưa xử lý xong. Vui lòng hoàn tất xử lý chênh lệch (thi hành phương án) trước khi xác nhận hoàn thành biên bản.');
             }
 
             // Theo ck_BienBanKiemKe_5: khi 'Hoàn tất', ngayKetThuc bắt buộc phải NOT NULL!

@@ -154,7 +154,7 @@ $currentStaffId = \Core\Auth::staffId();
 <!-- 1. TIÊU ĐỀ TRANG & THANH THAO TÁC -->
 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <h1 style="margin: 0; font-size: 22px; font-weight: 750; color: #0f172a; letter-spacing: -0.3px;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
             Chi tiết <?= e($hbt['maHangBatThuong']) ?>
         </h1>
     </div>

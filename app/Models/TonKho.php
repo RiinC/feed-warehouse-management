@@ -80,8 +80,23 @@ class TonKho extends Model
     }
 
     /**
+     * Chuẩn hóa tham số ngày dạng Y-m-d; trả về null nếu rỗng hoặc không hợp lệ.
+     * Dùng cho khoảng hạn sử dụng (tuNgay / denNgay) của ô lọc nâng cao.
+     */
+    private static function dateParam($value): ?string
+    {
+        $value = trim((string)$value);
+        if ($value === '') {
+            return null;
+        }
+        $d = \DateTime::createFromFormat('Y-m-d', $value);
+        return ($d && $d->format('Y-m-d') === $value) ? $value : null;
+    }
+
+    /**
      * Điều kiện lọc dùng chung. $params được nối thêm tham số theo đúng thứ tự.
-     * $f: q, maKho, maKhuVuc, maViTri, maHangHoa, loaiHangHoa, hanSuDung, conHang
+     * $f: q, maKho, maKhuVuc, maViTri, maHangHoa, hanSuDung, tuNgay, denNgay, conHang
+     *   - tuNgay / denNgay: khoảng hạn sử dụng của lô (LoHang.ngayHetHan, dạng Y-m-d, tính cả hai đầu).
      */
     public static function filterSql(array $f, array &$params): string
     {
@@ -108,9 +123,16 @@ class TonKho extends Model
             $where .= ' AND h.maHangHoa = ?';
             $params[] = $f['maHangHoa'];
         }
-        if (!empty($f['loaiHangHoa'])) {
-            $where .= ' AND h.loaiHangHoa = ?';
-            $params[] = $f['loaiHangHoa'];
+        // Khoảng hạn sử dụng của lô (ô lọc nâng cao "HSD từ ngày — đến ngày").
+        $tuNgay = self::dateParam($f['tuNgay'] ?? '');
+        if ($tuNgay !== null) {
+            $where .= ' AND l.ngayHetHan >= ?';
+            $params[] = $tuNgay;
+        }
+        $denNgay = self::dateParam($f['denNgay'] ?? '');
+        if ($denNgay !== null) {
+            $where .= ' AND l.ngayHetHan <= ?';
+            $params[] = $denNgay;
         }
         if (!empty($f['hanSuDung']) && isset(self::HAN_SU_DUNG[$f['hanSuDung']])) {
             $where .= ' AND ' . self::hanSuDungSql((string)$f['hanSuDung']);

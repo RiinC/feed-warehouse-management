@@ -117,7 +117,6 @@ $router->post('kiem-ke/update', [KiemKeController::class, 'update'], 'kiem-ke', 
 $router->get('kiem-ke/detail', [KiemKeController::class, 'detail'], 'kiem-ke', 'view');
 $router->get('kiem-ke/print', [KiemKeController::class, 'printVoucher'], 'kiem-ke', 'view');
 $router->get('kiem-ke/record-result', [KiemKeController::class, 'recordResult'], 'kiem-ke', 'record');
-$router->post('kiem-ke/save-result', [KiemKeController::class, 'saveResult'], 'kiem-ke', 'record');
 $router->post('kiem-ke/submit', [KiemKeController::class, 'submitForApproval'], 'kiem-ke', 'record');
 $router->post('kiem-ke/return', [KiemKeController::class, 'returnResult'], 'kiem-ke', 'handle');
 $router->get('kiem-ke/reconcile', [KiemKeController::class, 'reconcile'], 'kiem-ke', 'reconcile');

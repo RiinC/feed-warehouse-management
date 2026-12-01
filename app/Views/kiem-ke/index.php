@@ -387,7 +387,7 @@
     <!-- 2. BẢNG MASTER: DANH SÁCH BIÊN BẢN KIỂM KÊ -->
     <div class="cukcuk-master-card">
         <div class="cukcuk-master-head">
-            <h2 style="font-size: 14px; font-weight: 700; margin: 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+            <h2 style="font-size: 16px; font-weight: 700; margin: 0; color: #0f172a; display: flex; align-items: center; gap: 8px;">
                 <?= icon('list', 16) ?> Danh sách biên bản kiểm kê
             </h2>
         </div>
