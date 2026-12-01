@@ -120,7 +120,7 @@ return [
     ROLE_DIRECTOR => [
         $home,
         ['label' => 'Xử lý hàng bất thường', 'icon' => 'list', 'route' => 'hang-bat-thuong'],
-        ['label' => 'Kiểm kê (phê duyệt phương án)', 'icon' => 'list', 'route' => 'kiem-ke'],
+        ['label' => 'Kiểm kê', 'icon' => 'list', 'route' => 'kiem-ke'],
         ['label' => 'Báo cáo', 'icon' => 'chart', 'route' => 'bao-cao'],
         $profile,
         $notice,
