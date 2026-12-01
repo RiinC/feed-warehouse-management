@@ -55,7 +55,7 @@ $uncountedCount = $totalItems - $countedCount;
 <!-- 1. TIÊU ĐỀ TRANG & THANH THAO TÁC (CĂN PHẢI) -->
 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a; letter-spacing: -0.3px;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
             Ghi nhận kiểm đếm <?= e($bb['maBienBanKiemKe']) ?>
         </h1>
     </div>
@@ -65,9 +65,6 @@ $uncountedCount = $totalItems - $countedCount;
         </a>
         <button type="button" class="btn btn-ghost" id="btnFillBook" style="height: 36px; padding: 0 14px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #2563eb; background: #eff6ff; display: inline-flex; align-items: center; cursor: pointer;">
             Tự động điền
-        </button>
-        <button type="button" class="btn btn-ghost" onclick="saveDraftCounting()" style="height: 36px; padding: 0 16px; border: 1px solid #2563eb; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #2563eb; background: #ffffff; display: inline-flex; align-items: center; cursor: pointer;">
-            Ghi lại
         </button>
         <button type="button" class="btn btn-primary" onclick="submitForApproval()" style="height: 36px; padding: 0 16px; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: #2563eb; color: #ffffff; border: none; display: inline-flex; align-items: center; cursor: pointer;">
             Gửi duyệt
@@ -101,13 +98,13 @@ render_kv_pair_cards(
 ?>
 
 <!-- 3. BẢNG NHẬP KẾT QUẢ KIỂM ĐẾM -->
-<form id="countingForm" method="post" action="<?= e(route('kiem-ke/save-result')) ?>">
+<form id="countingForm" method="post" action="<?= e(route('kiem-ke/submit')) ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">
 
     <div class="card cukcuk-card sticky-card" style="padding: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;">
         <div style="padding: 12px 18px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
-            <h2 style="font-size: 14px; font-weight: 600; color: #0f172a; margin: 0;">
+            <h2 style="font-size: 16px; font-weight: 700; color: #0f172a; margin: 0;">
                 Danh sách lô hàng cần kiểm đếm (<?= $totalItems ?> lô)
             </h2>
         </div>
@@ -225,9 +222,6 @@ $canReportHbt = can('hang-bat-thuong', 'record');
             <a class="btn btn-ghost" href="<?= e(route('kiem-ke')) ?>" style="height: 36px; padding: 0 16px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 13.5px; text-decoration: none; display: inline-flex; align-items: center; color: #344054; background: #fff;">
                 Hủy bỏ
             </a>
-            <button type="button" class="btn btn-ghost" onclick="saveDraftCounting()" style="height: 36px; padding: 0 16px; border: 1px solid #2563eb; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #2563eb; background: #ffffff; cursor: pointer;">
-                Ghi lại
-            </button>
             <button type="button" class="btn btn-primary" onclick="submitForApproval()" style="height: 36px; padding: 0 20px; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: #2563eb; color: #ffffff; border: none; cursor: pointer;">
                 Gửi duyệt
             </button>
@@ -245,6 +239,17 @@ function parseRecordQty(raw) {
 
 document.addEventListener('DOMContentLoaded', function () {
     var inputs = document.querySelectorAll('.actual-input');
+
+    // Chặn phím Enter trong ô nhập kích hoạt submit form trực tiếp:
+    // mọi thao tác gửi duyệt phải đi qua nút "Gửi duyệt" (kiểm tra đủ 100% + hộp thoại xác nhận).
+    var countingForm = document.getElementById('countingForm');
+    if (countingForm) {
+        countingForm.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && ev.target && ev.target.tagName === 'INPUT') {
+                ev.preventDefault();
+            }
+        });
+    }
 
     function formatNumber(num) {
         return Math.round(num).toLocaleString('vi-VN', { maximumFractionDigits: 0 });
@@ -362,13 +367,6 @@ function validateAllCountingInputs() {
     return true;
 }
 
-function saveDraftCounting() {
-    if (!validateAllCountingInputs()) return;
-    var form = document.getElementById('countingForm');
-    form.action = <?= json_encode(route('kiem-ke/save-result')) ?>;
-    form.submit();
-}
-
 function submitForApproval() {
     if (!validateAllCountingInputs()) return;
     var inputs = document.querySelectorAll('.actual-input');
@@ -392,9 +390,7 @@ function submitForApproval() {
         tone: 'info',
         okText: 'Gửi duyệt',
         onConfirm: function () {
-            var form = document.getElementById('countingForm');
-            form.action = <?= json_encode(route('kiem-ke/submit')) ?>;
-            form.submit();
+            document.getElementById('countingForm').submit();
         }
     });
 }

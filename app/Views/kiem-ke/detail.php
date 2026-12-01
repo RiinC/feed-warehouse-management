@@ -12,7 +12,6 @@ $daGhi = (int)($bb['soDaGhi'] ?? 0);
 $soChenhLech = (int)($bb['soChenhLech'] ?? 0);
 $trangThai = $bb['trangThai'] ?? '';
 
-$isPending = in_array($trangThai, ['Chờ xử lý', 'Từ chối'], true);
 $isReviewing = ($trangThai === 'Đang xử lý'); // Chờ xác nhận
 $isCompleted = in_array($trangThai, ['Hoàn tất', 'Đã hủy'], true);
 
@@ -22,8 +21,12 @@ $isStaff = can('kiem-ke', 'record') && (\Core\Auth::role() !== ROLE_MANAGER);
 $canEdit = $isManager && ($trangThai === 'Chờ xử lý') && ($daGhi === 0);
 $canCancel = $isManager && ($trangThai === 'Chờ xử lý') && ($daGhi === 0);
 $canRecord = $isStaff && in_array($trangThai, ['Chờ xử lý', 'Từ chối'], true);
-$canReconcile = can('kiem-ke', 'reconcile') && ($isPending || $isReviewing);
-$canReview = $isManager && $isReviewing;
+
+// Chỉ được Xác nhận / Từ chối khi toàn bộ dòng chênh lệch đã xử lý xong
+// (mỗi dòng chênh lệch phải có phương án xử lý ở trạng thái 'Hoàn tất' — đã thi hành).
+$soChuaXuLy = (int)($tienDo['soChuaXuLy'] ?? 0);
+$daXuLyXongChenhLech = ($soChuaXuLy === 0);
+$canReview = $isManager && $isReviewing && $daXuLyXongChenhLech;
 
 // Kiểm tra xem biên bản có dòng chênh lệch nào không
 $coChenhLech = false;
@@ -45,18 +48,19 @@ if (!empty($chenhLech)) {
     }
 }
 
-// Nút Đối chiếu chênh lệch hiển thị khi:
-// 1. Biên bản có chênh lệch ($coChenhLech = true)
-// 2. Người dùng có quyền ($canReconcile = true)
-// 3. Chưa vừa thực hiện lưu đối chiếu xong trong phiên này (khi vừa lưu xong -> tự động ẩn nút)
-$daLuuDoiChieu = !empty($_SESSION['da_doi_chieu_' . $bb['maBienBanKiemKe']]);
-$canShowReconcileBtn = $canReconcile && $coChenhLech && !$daLuuDoiChieu;
+// Nút "Xử lý chênh lệch" (mở trang UC27):
+// - Ẩn khi biên bản đang chờ Quản lý kho Xác nhận / Từ chối ($canReview = đã xử lý xong toàn bộ
+//   chênh lệch) vì lúc đó chỉ còn thao tác chốt biên bản.
+// - Biên bản đã kết thúc (Hoàn tất / Đã hủy): vẫn giữ nút nhưng đổi sang kiểu "xem lại" (nền trắng).
+// - Các trạng thái trước đó (Chờ xử lý / Từ chối / Đang xử lý còn chênh lệch): giữ nguyên màu tím.
+$hienNutChenhLech   = can('kiem-ke', 'discrepancy') && $coChenhLech && !$canReview;
+$nutChenhLechXemLai = $isCompleted;
 ?>
 
 <!-- 1. TIÊU ĐỀ TRANG & THANH THAO TÁC -->
 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-        <h1 style="margin: 0; font-size: 22px; font-weight: 750; color: #0f172a; letter-spacing: -0.3px;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
             Chi tiết <?= e($bb['maBienBanKiemKe']) ?>
         </h1>
     </div>
@@ -85,15 +89,10 @@ $canShowReconcileBtn = $canReconcile && $coChenhLech && !$daLuuDoiChieu;
             </a>
         <?php endif; ?>
 
-        <!-- Nút Đối chiếu chênh lệch: màu xanh, bỏ icon, khi có chênh lệch mới hiện -->
-        <?php if ($canShowReconcileBtn): ?>
-            <a class="btn" href="<?= e(route('kiem-ke/reconcile', ['ma' => $bb['maBienBanKiemKe']])) ?>" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #2563eb; color: #ffffff; text-decoration: none; font-size: 13.5px; font-weight: 600; border: none;">
-                Đối chiếu chênh lệch
-            </a>
-        <?php endif; ?>
-
-        <?php if (can('kiem-ke', 'discrepancy') && $coChenhLech): ?>
-            <a class="btn" href="<?= e(route('kiem-ke/handle-discrepancy', ['ma' => $bb['maBienBanKiemKe']])) ?>" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: #7c3aed; color: #ffffff; text-decoration: none; font-size: 13.5px; font-weight: 600; border: none;">
+        <?php if ($hienNutChenhLech): ?>
+            <a class="btn" href="<?= e(route('kiem-ke/handle-discrepancy', ['ma' => $bb['maBienBanKiemKe']])) ?>"
+               title="<?= $nutChenhLechXemLai ? 'Xem lại chênh lệch (biên bản đã kết thúc)' : 'Xử lý chênh lệch kiểm kê' ?>"
+               style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; text-decoration: none; font-size: 13.5px; font-weight: 600; <?= $nutChenhLechXemLai ? 'background: #ffffff; border: 1px solid #d0d5dd; color: #344054;' : 'background: #7c3aed; border: none; color: #ffffff;' ?>">
                 Xử lý chênh lệch
             </a>
         <?php endif; ?>
@@ -106,6 +105,11 @@ $canShowReconcileBtn = $canReconcile && $coChenhLech && !$daLuuDoiChieu;
             <button type="button" class="btn" onclick="confirmAccept('<?= e($bb['maBienBanKiemKe']) ?>')" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: none; background: #16a34a; color: #ffffff; font-size: 13.5px; font-weight: 600; cursor: pointer;">
                 Xác nhận
             </button>
+        <?php elseif ($isManager && $isReviewing): ?>
+            <!-- Chưa xử lý xong chênh lệch: ẩn nút Xác nhận / Từ chối, hiển thị nhắc việc -->
+            <span title="Chỉ được xác nhận hoàn thành sau khi xử lý xong toàn bộ chênh lệch." style="height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; background: #fff7ed; border: 1px solid #fed7aa; color: #b45309; font-size: 13px; font-weight: 600; white-space: nowrap;">
+                Còn <?= $soChuaXuLy ?> chênh lệch chưa xử lý
+            </span>
         <?php endif; ?>
     </div>
 </div>

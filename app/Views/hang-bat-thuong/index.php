@@ -372,7 +372,7 @@ $badgeLoai = [
     <!-- 2. BẢNG MASTER: DANH SÁCH HÀNG BẤT THƯỜNG -->
     <div class="cukcuk-master-card">
         <div class="cukcuk-master-head">
-            <h2 style="font-size: 14px; font-weight: 700; margin: 0; color: #1e293b; display: flex; align-items: center; gap: 8px;">
+            <h2 style="font-size: 16px; font-weight: 700; margin: 0; color: #0f172a; display: flex; align-items: center; gap: 8px;">
                 <?= icon('alert-triangle', 16) ?> <?= !empty($isWarehouseRole) ? 'Hàng bất thường bạn đã ghi nhận' : 'Danh sách hàng bất thường' ?>
             </h2>
             <?php if (!empty($ungVien) && !empty($canScan)): ?>
@@ -632,9 +632,10 @@ function searchExpiredCandidates() {
         var hsdColor = d < 0 ? '#b91c1c' : (d <= 7 ? '#c2410c' : '#475467');
         var hanTxt = d < 0 ? ('Quá hạn ' + Math.abs(d) + ' ngày') : ('Còn ' + d + ' ngày');
         rowsHtml += '<tr style="border-bottom: 1px solid #f1f5f9;">'
-            + '<td style="padding: 8px 10px;"><b style="color: #0f172a;">' + escScanHtml(u.tenHangHoa) + '</b><br><small style="color: #64748b;">' + escScanHtml(u.maLoHang) + '</small></td>'
-            + '<td style="padding: 8px 10px;"><div style="color: #0f172a; font-weight: 500;">' + escScanHtml(u.tenKhuVuc) + '</div><small style="color: #64748b;">' + escScanHtml(u.tenViTri) + '</small></td>'
-            + '<td style="padding: 8px 10px; text-align: center;"><div style="color: ' + hsdColor + '; font-weight: 600;">' + fmtScanDate(u.ngayHetHan) + '</div><small style="color: ' + hsdColor + ';">' + hanTxt + '</small></td>'
+            + '<td style="padding: 8px 10px; color: #0f172a; font-weight: 600;">' + escScanHtml(u.tenHangHoa) + '</td>'
+            + '<td style="padding: 8px 10px; color: #334155;">' + escScanHtml(u.maLoHang) + '</td>'
+            + '<td style="padding: 8px 10px; color: #334155;">' + escScanHtml(u.tenKhuVuc) + ' · ' + escScanHtml(u.tenViTri) + '</td>'
+            + '<td style="padding: 8px 10px; text-align: center; color: ' + hsdColor + '; font-weight: 600;">' + fmtScanDate(u.ngayHetHan) + ' <small style="font-weight: 500;">(' + hanTxt + ')</small></td>'
             + '<td style="padding: 8px 10px; text-align: right; font-weight: 600;">' + Number(u.soLuongTon || 0).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' <small style="font-weight: 400; color: #64748b;">' + escScanHtml(u.donViTinhChuan) + '</small></td>'
             + '</tr>';
     });
@@ -642,10 +643,11 @@ function searchExpiredCandidates() {
     container.innerHTML = '<div style="max-height: 240px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">'
         + '<table class="table" style="margin: 0; font-size: 12px; table-layout: fixed; width: 100%;">'
         + '<thead><tr style="background: #f8fafc;">'
-        + '<th style="width: 34%; padding: 8px 10px; text-align: left;">Hàng hóa / Lô</th>'
-        + '<th style="width: 24%; padding: 8px 10px; text-align: left;">Khu vực / Vị trí</th>'
-        + '<th style="width: 24%; padding: 8px 10px; text-align: center;">HSD</th>'
-        + '<th style="width: 18%; padding: 8px 10px; text-align: right;">Tồn</th>'
+        + '<th style="width: 22%; padding: 8px 10px; text-align: left;">Hàng hóa</th>'
+        + '<th style="width: 17%; padding: 8px 10px; text-align: left;">Mã lô</th>'
+        + '<th style="width: 27%; padding: 8px 10px; text-align: left;">Khu vực / Vị trí</th>'
+        + '<th style="width: 18%; padding: 8px 10px; text-align: center;">HSD</th>'
+        + '<th style="width: 16%; padding: 8px 10px; text-align: right;">Tồn</th>'
         + '</tr></thead>'
         + '<tbody>' + rowsHtml + '</tbody>'
         + '</table></div>';

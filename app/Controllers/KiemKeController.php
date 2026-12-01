@@ -355,7 +355,6 @@ class KiemKeController extends Controller
             'scopeItems'  => BienBanKiemKe::scopeItems($ma),
             'chenhLech'   => class_exists(ChenhLechKiemKe::class) ? ChenhLechKiemKe::rows($ma) : [],
             'phuongAn'    => class_exists(PhuongAnXuLy::class) ? PhuongAnXuLy::byBienBan($ma) : [],
-            'phieu'       => class_exists(PhieuDieuChinhTonKho::class) ? PhieuDieuChinhTonKho::byBienBan($ma) : [],
             'nguyenNhan'  => DISCREPANCY_REASON_MAP,
         ], [
             'title'      => '',
@@ -443,37 +442,6 @@ class KiemKeController extends Controller
             'module'     => 'kiem-ke',
             'breadcrumb' => [['Kiểm kê', 'kiem-ke'], ['Ghi nhận kiểm đếm ' . $ma, null]],
         ]);
-    }
-
-    /** UC25 — Lưu tạm kết quả kiểm đếm (DRAFT). KHÔNG đổi trạng thái biên bản. */
-    public function saveResult(): void
-    {
-        $ma = (string)Request::post('ma');
-        $userKho = $this->warehouseScope();
-        if (!BienBanKiemKe::canAccess($ma, Auth::staffId(), Auth::role(), $userKho)) {
-            $this->flash('error', 'Bạn không có quyền cập nhật biên bản kiểm kê này.');
-            redirect('kiem-ke');
-            return;
-        }
-
-        try {
-            $res = KetQuaKiemKe::save($_POST, $ma, Auth::staffId());
-            $daLuu = $res['saved'] + $res['updated'];
-
-            if ($daLuu > 0) {
-                $this->flash('success', 'Đã ghi lại kết quả kiểm đếm cho ' . $daLuu . ' lô hàng. Biên bản vẫn ở trạng thái "Chờ kiểm kê". Nhấn "Gửi duyệt" khi đã hoàn thành 100%.');
-            } elseif (empty($res['errors'])) {
-                $this->flash('info', 'Không có thay đổi nào để lưu.');
-            }
-            if (!empty($res['errors'])) {
-                $this->flash($daLuu > 0 ? 'warning' : 'error', implode(' ', array_slice($res['errors'], 0, 3)));
-            }
-            redirect('kiem-ke/record-result?ma=' . rawurlencode($ma));
-            return;
-        } catch (\RuntimeException $ex) {
-            $this->flash('error', $ex->getMessage());
-            redirect('kiem-ke/record-result?ma=' . rawurlencode($ma));
-        }
     }
 
     /** UC24/UC25 — Nhân viên kho gửi kết quả kiểm đếm cho Quản lý kho xem xét duyệt. */
@@ -610,7 +578,6 @@ class KiemKeController extends Controller
             $res = ChenhLechKiemKe::save($_POST, $ma);
             $msg = '';
             if ($res['saved'] > 0) {
-                $_SESSION['da_doi_chieu_' . $ma] = true;
                 $msg = 'Đã ghi nhận đối chiếu cho ' . $res['saved'] . ' dòng chênh lệch.';
                 $this->flash('success', $msg);
             } else {
@@ -669,9 +636,13 @@ class KiemKeController extends Controller
             'bienPhapThieu' => PhuongAnXuLy::bienPhapChoChenhLech('Thiếu'),
         ], [
             'title'      => 'Xử lý chênh lệch kiểm kê ' . $ma,
-            'subtitle'   => 'Chênh lệch thừa chỉ điều chỉnh tăng sổ sách; chênh lệch thiếu điều chỉnh giảm hoặc ghi nhận hao hụt.',
             'module'     => 'kiem-ke',
             'breadcrumb' => [['Kiểm kê kho', 'kiem-ke'], [$ma, 'kiem-ke/detail?ma=' . rawurlencode($ma)], ['Xử lý chênh lệch', null]],
+            // Trạng thái biên bản + mũi tên quay lại chi tiết (để chốt Từ chối / Xác nhận ngay sau khi thi hành).
+            'actions'    => '<span style="display: inline-flex; align-items: center; height: 36px;">' . inventory_status_badge((string)$bb['trangThai']) . '</span>'
+                . '<a class="btn btn-ghost" href="' . e(route('kiem-ke/detail', ['ma' => $ma])) . '" title="Quay lại chi tiết biên bản"'
+                . ' style="width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid #d0d5dd; color: #344054; border-radius: 6px; text-decoration: none;">'
+                . icon('arrow-left', 16) . '</a>',
         ]);
     }
 
@@ -734,6 +705,9 @@ class KiemKeController extends Controller
         if (!$this->guardDiscrepancyScope($ma, (string)Request::post('maPhuongAn'))) {
             return;
         }
+        // Thi hành xong toàn bộ chênh lệch -> quay về chi tiết biên bản để Quản lý kho
+        // Từ chối / Xác nhận luôn; còn dòng chưa xử lý thì ở lại trang xử lý chênh lệch.
+        $daXuLyXong = false;
         try {
             $maPhieu = PhieuDieuChinhTonKho::post((string)Request::post('maPhuongAn'), Auth::staffId());
             if ($maPhieu === null) {
@@ -741,8 +715,16 @@ class KiemKeController extends Controller
             } else {
                 $this->flash('success', 'Đã thi hành, sinh phiếu điều chỉnh ' . $maPhieu . '.');
             }
+            $daXuLyXong = ((int)(BienBanKiemKe::progress($ma)['soChuaXuLy'] ?? 0)) === 0;
+            if ($daXuLyXong) {
+                $this->flash('info', 'Đã xử lý xong toàn bộ chênh lệch — bạn có thể Từ chối hoặc Xác nhận biên bản.');
+            }
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
+        }
+        if ($daXuLyXong) {
+            redirect('kiem-ke/detail?ma=' . rawurlencode($ma));
+            return;
         }
         redirect('kiem-ke/handle-discrepancy?ma=' . rawurlencode($ma));
     }

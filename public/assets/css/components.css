@@ -14,6 +14,7 @@
 /* Thẻ, tiêu đề trang, breadcrumb */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; margin-bottom: 18px; }
 .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.card-head h2 { font-size: 16px; font-weight: 700; color: #0f172a; margin: 0; line-height: 1.35; }
 .page-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin: 6px 0 18px; }
 .page-title h1 { font-size: 22px; }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -185,8 +186,8 @@ tr.selectable-row.selected td { background: #eaf2ff; }
     background: #ffffff;
 }
 .kv-card-head h2 {
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
     color: #0f172a;
     margin: 0;
     line-height: 1.3;

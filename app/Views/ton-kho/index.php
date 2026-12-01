@@ -3,7 +3,7 @@
  * View ton-kho/index — UC29: Tra cứu tồn kho.
  * Biến từ TonKhoController::index():
  *   $f, $mode, $scope, $rows, $total, $page, $perPage,
- *   $kho, $khuVucTheoKho, $viTriList, $loaiHang, $mucHan.
+ *   $kho, $khuVucTheoKho, $viTriList, $mucHan.
  */
 $badgeHSD = function (?string $muc): string {
     if ($muc === 'Đã hết hạn') {
@@ -24,13 +24,16 @@ $baseFilterParams = array_filter([
     'maKhuVuc'    => $f['maKhuVuc'] ?? '',
     'maViTri'     => $f['maViTri'] ?? '',
     'maHangHoa'   => $f['maHangHoa'] ?? '',
-    'loaiHangHoa' => $f['loaiHangHoa'] ?? '',
     'hanSuDung'   => $f['hanSuDung'] ?? '',
+    'tuNgay'      => $f['tuNgay'] ?? '',
+    'denNgay'     => $f['denNgay'] ?? '',
     'conHang'     => $f['conHang'] ?? '',
 ], static fn($v) => $v !== '' && $v !== null);
 
-// Bộ lọc nâng cao (Hạn sử dụng, Trạng thái tồn) mở sẵn khi đang có giá trị.
-$moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== '';
+// Bộ lọc nâng cao (khoảng hạn sử dụng, Trạng thái tồn) mở sẵn khi đang có giá trị.
+$moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
+    || ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
+$coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
 ?>
 
 <style>
@@ -57,6 +60,14 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
 .filter-group.filter-search {
     flex: 1.8 1 210px;
     min-width: 185px;
+}
+.filter-group.filter-date {
+    flex: 0 1 168px;
+    min-width: 150px;
+}
+.filter-group input[type="date"] {
+    padding: 0 8px;
+    color: #1d2939;
 }
 .filter-group label {
     font-size: 12px;
@@ -257,11 +268,11 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
 
         <?php if ($mode !== 'history'): ?>
             <div class="filter-group">
-                <label for="f_loaiHangHoa">Loại hàng</label>
-                <select id="f_loaiHangHoa" name="loaiHangHoa">
-                    <option value="">Tất cả loại</option>
-                    <?php foreach ($loaiHang as $lhCode => $lhLabel): ?>
-                        <option value="<?= e($lhCode) ?>" <?= ($f['loaiHangHoa'] ?? '') === $lhCode ? 'selected' : '' ?>><?= e($lhLabel) ?></option>
+                <label for="f_hanSuDung">Hạn sử dụng</label>
+                <select id="f_hanSuDung" name="hanSuDung">
+                    <option value="">Tất cả hạn</option>
+                    <?php foreach ($mucHan as $hKey => $hLabel): ?>
+                        <option value="<?= e($hKey) ?>" <?= ($f['hanSuDung'] ?? '') === $hKey ? 'selected' : '' ?>><?= e($hLabel) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -271,7 +282,7 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
             <?php if ($mode !== 'history'): ?>
                 <button type="button" id="tkFilterToggle"
                         class="btn btn-ghost btn-icon<?= $moreFilterOpen ? ' active' : '' ?>"
-                        title="Bộ lọc nâng cao: hạn sử dụng, trạng thái tồn"
+                        title="Bộ lọc nâng cao: HSD từ ngày - đến ngày, trạng thái tồn"
                         aria-controls="tkMoreFilters" aria-expanded="<?= $moreFilterOpen ? 'true' : 'false' ?>">
                     <?= icon('filter', 16) ?>
                 </button>
@@ -287,14 +298,14 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
 
     <?php if ($mode !== 'history'): ?>
         <div class="filter-more<?= $moreFilterOpen ? ' open' : '' ?>" id="tkMoreFilters">
-            <div class="filter-group">
-                <label for="f_hanSuDung">Hạn sử dụng</label>
-                <select id="f_hanSuDung" name="hanSuDung">
-                    <option value="">Tất cả hạn</option>
-                    <?php foreach ($mucHan as $hKey => $hLabel): ?>
-                        <option value="<?= e($hKey) ?>" <?= ($f['hanSuDung'] ?? '') === $hKey ? 'selected' : '' ?>><?= e($hLabel) ?></option>
-                    <?php endforeach; ?>
-                </select>
+            <div class="filter-group filter-date">
+                <label for="f_tuNgay">HSD từ ngày</label>
+                <input id="f_tuNgay" type="date" name="tuNgay" value="<?= e($f['tuNgay'] ?? '') ?>">
+            </div>
+
+            <div class="filter-group filter-date">
+                <label for="f_denNgay">HSD đến ngày</label>
+                <input id="f_denNgay" type="date" name="denNgay" value="<?= e($f['denNgay'] ?? '') ?>">
             </div>
 
             <div class="filter-group">
@@ -307,6 +318,10 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
                     <option value="het-ton" <?= ($f['conHang'] ?? '') === 'het-ton' ? 'selected' : '' ?>>Đã hết tồn (= 0)</option>
                 </select>
             </div>
+
+            <div style="font-size: 12px; color: #94a3b8; align-self: center; padding-bottom: 9px;">
+                Khoảng ngày áp dụng cho hạn sử dụng của lô.
+            </div>
         </div>
     <?php endif; ?>
 </form>
@@ -315,11 +330,17 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
 <div class="tk-master-card">
     <div class="tk-master-head">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <h2 style="font-size: 14px; font-weight: 700; margin: 0; color: #1e293b;">Danh sách tồn kho</h2>
+            <h2 style="font-size: 16px; font-weight: 700; margin: 0; color: #0f172a;">Danh sách tồn kho</h2>
             <?php if (!empty($f['maHangHoa'])): ?>
                 <span class="badge badge-info">
                     Mặt hàng: <?= e($f['maHangHoa']) ?>
                     <a href="<?= e(route('ton-kho', array_diff_key($baseFilterParams, ['maHangHoa' => 1]) + ['mode' => $mode])) ?>" style="margin-left: 6px; color: inherit; text-decoration: none;" title="Bỏ lọc mặt hàng">&times;</a>
+                </span>
+            <?php endif; ?>
+            <?php if ($coLocHanSuDung): ?>
+                <span class="badge badge-info">
+                    HSD: <?= ($f['tuNgay'] ?? '') !== '' ? e(fmt_date($f['tuNgay'])) : '…' ?> &rarr; <?= ($f['denNgay'] ?? '') !== '' ? e(fmt_date($f['denNgay'])) : '…' ?>
+                    <a href="<?= e(route('ton-kho', array_diff_key($baseFilterParams, ['tuNgay' => 1, 'denNgay' => 1]) + ['mode' => $mode])) ?>" style="margin-left: 6px; color: inherit; text-decoration: none;" title="Bỏ lọc hạn sử dụng">&times;</a>
                 </span>
             <?php endif; ?>
         </div>
@@ -513,7 +534,7 @@ $moreFilterOpen = ($f['hanSuDung'] ?? '') !== '' || ($f['conHang'] ?? '') !== ''
 
 <script>
 (function () {
-    // Nút icon "cái lọc": mở/đóng 2 bộ lọc nâng cao (hạn sử dụng, trạng thái tồn).
+    // Nút icon "cái lọc": mở/đóng bộ lọc nâng cao (HSD từ ngày - đến ngày, trạng thái tồn).
     var filterToggle = document.getElementById('tkFilterToggle');
     var moreFilters  = document.getElementById('tkMoreFilters');
     if (filterToggle && moreFilters) {

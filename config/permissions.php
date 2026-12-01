@@ -51,9 +51,9 @@ return [
         'record' => [ROLE_INVENTORY, ROLE_WAREHOUSE],
         'reconcile' => [ROLE_MANAGER],
         'handle' => [ROLE_MANAGER],                                  // trả lại/xác nhận/hủy biên bản, thi hành phương án đã duyệt
-        'propose' => [ROLE_MANAGER, ROLE_WAREHOUSE],                 // đề xuất phương án xử lý chênh lệch
+        'propose' => [ROLE_MANAGER],                                 // đề xuất phương án xử lý chênh lệch
         'approve' => [ROLE_DIRECTOR],                                // phê duyệt / từ chối phương án
-        'discrepancy' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_DIRECTOR], // xem trang xử lý chênh lệch
+        'discrepancy' => [ROLE_MANAGER, ROLE_DIRECTOR],              // xem trang xử lý chênh lệch
     ],
     'hang-bat-thuong' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR], 'record' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY], 'scan' => [ROLE_MANAGER, ROLE_INVENTORY], 'propose' => [ROLE_MANAGER, ROLE_INVENTORY], 'handle' => [ROLE_DIRECTOR], 'execute' => [ROLE_MANAGER]],
     'ton-kho' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR]],

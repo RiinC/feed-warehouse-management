@@ -76,8 +76,9 @@ class TonKhoController extends Controller
             'maKhuVuc'    => (string)Request::get('maKhuVuc'),
             'maViTri'     => (string)Request::get('maViTri'),
             'maHangHoa'   => (string)Request::get('maHangHoa'),
-            'loaiHangHoa' => (string)Request::get('loaiHangHoa'),
             'hanSuDung'   => (string)Request::get('hanSuDung'),
+            'tuNgay'      => trim((string)Request::get('tuNgay')),
+            'denNgay'     => trim((string)Request::get('denNgay')),
             'conHang'     => (string)Request::get('conHang'),
             'sort'        => (string)Request::get('sort'),
             'dir'         => (string)Request::get('dir'),
@@ -113,7 +114,6 @@ class TonKhoController extends Controller
             'kho'           => DanhMuc::kho(),
             'khuVucTheoKho' => DanhMuc::khuVucTheoKho(),
             'viTriList'     => DanhMuc::viTriChiTiet($scope),
-            'loaiHang'      => DanhMuc::loaiHangHoa(),
             'mucHan'        => TonKho::HAN_SU_DUNG,
         ], [
             'title'      => 'Tra cứu tồn kho',

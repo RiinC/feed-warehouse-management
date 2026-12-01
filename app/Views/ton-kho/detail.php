@@ -51,7 +51,7 @@ if ($mucHsd === 'Đã hết hạn') {
 }
 .tkd-card-head h2 {
     margin: 0;
-    font-size: 14px;
+    font-size: 16px;
     font-weight: 700;
     color: #0f172a;
 }
@@ -79,7 +79,7 @@ if ($mucHsd === 'Đã hết hạn') {
 <!-- 1. TIÊU ĐỀ & ĐIỀU HƯỚNG -->
 <div class="tkd-head">
     <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-        <h1 style="margin: 0; font-size: 22px; font-weight: 750; color: #0f172a;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
             Chi tiết tồn kho <?= e($item['maLoHang']) ?>
         </h1>
         <span class="badge <?= $hsdBadgeClass ?>"><?= e($mucHsd) ?></span>

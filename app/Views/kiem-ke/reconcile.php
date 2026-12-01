@@ -47,7 +47,7 @@ $soDaCoPhuongAn = (int)$tienDo['soChuaDeXuat'] === 0 && $soLech > 0 ? $soLech : 
 
 <!-- 1. TIÊU ĐỀ TRANG & NÚT QUAY LẠI (ĐỒNG BỘ DETAIL) -->
 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
-    <h1 style="margin: 0; font-size: 22px; font-weight: 750; color: #0f172a; letter-spacing: -0.3px;">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
         Đối chiếu số liệu kiểm kê <?= e($bb['maBienBanKiemKe']) ?>
     </h1>
     <div style="display: flex; align-items: center; gap: 8px;">
