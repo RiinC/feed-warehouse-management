@@ -91,8 +91,8 @@ Ma trận quyền chi tiết được khai báo tại [`config/permissions.php`]
 
 ## Công nghệ sử dụng
 
-- **Ngôn ngữ:** PHP 7.4+
-- **Cơ sở dữ liệu:** MySQL 5.7+ / MariaDB 10.4+
+- **Ngôn ngữ:** PHP 8.0+ (đã kiểm thử 8.2.12)
+- **Cơ sở dữ liệu:** MariaDB 10.4+ (XAMPP; đã kiểm thử 10.4.32) hoặc MySQL 8.0.16+ (cần hỗ trợ ràng buộc CHECK)
 - **Web server:** Apache, Nginx hoặc PHP built-in server
 - **Kiến trúc:** MVC tự xây dựng, Front Controller và Router
 - **Thư viện:** Không sử dụng framework hoặc thư viện PHP bên ngoài
@@ -100,9 +100,9 @@ Ma trận quyền chi tiết được khai báo tại [`config/permissions.php`]
 
 ## Yêu cầu hệ thống
 
-- PHP 7.4 trở lên; khuyến nghị PHP 8.1 trở lên.
+- PHP 8.0 trở lên (đã kiểm thử 8.2.12).
 - Extension PHP `mysqli` và `mbstring`.
-- MySQL 5.7+ hoặc MariaDB 10.4+.
+- MariaDB 10.4+ hoặc MySQL 8.0.16+.
 - Apache với `mod_rewrite`, hoặc cấu hình tương đương trên Nginx.
 - Trình duyệt web hỗ trợ HTML5.
 
@@ -118,17 +118,15 @@ C:\xampp\htdocs\feedware
 
 ### 2. Tạo cơ sở dữ liệu
 
-Mở phpMyAdmin hoặc MySQL CLI và chạy lần lượt các tệp sau:
+Chỉ cần import **một** tệp duy nhất (đã gồm cấu trúc, dữ liệu mẫu, thông báo mẫu và toàn bộ migration):
 
 ```bash
-mysql -u root -p < database/schema.sql
-mysql -u root -p < database/seed_data.sql
-mysql -u root -p < database/thong-bao.sql
+mysql -u root --default-character-set=utf8mb4 < database/FEEDWARE_V0.0_INSTALL.sql
 ```
 
-Các tệp SQL tạo và nạp dữ liệu cho cơ sở dữ liệu `feed_wms`.
+Tệp tự tạo cơ sở dữ liệu `feed_wms`. Hoặc dùng phpMyAdmin: tạo CSDL `feed_wms` (utf8mb4_unicode_ci) → **Import** → chọn `database/FEEDWARE_V0.0_INSTALL.sql`.
 
-Trong môi trường XAMPP có thể thay thế bằng trang phpMyAdmin: vào **Import**, chọn lần lượt ba tệp SQL theo thứ tự ở trên.
+Chi tiết từng bước và xử lý sự cố: [`docs/QUICK_START_V0.0.md`](docs/QUICK_START_V0.0.md).
 
 ### 3. Cấu hình kết nối CSDL
 
@@ -239,9 +237,12 @@ feedware/
 │   ├── Request.php          # Đọc dữ liệu GET/POST
 │   └── helpers.php          # Hàm dùng chung
 ├── database/
-│   ├── schema.sql           # Cấu trúc cơ sở dữ liệu
-│   ├── seed_data.sql        # Dữ liệu mẫu
-│   └── thong-bao.sql        # Dữ liệu thông báo mẫu
+│   ├── FEEDWARE_V0.0_INSTALL.sql  # Tệp cài đặt duy nhất (sinh tự động)
+│   ├── build_install.php    # Sinh tệp cài đặt từ các nguồn bên dưới
+│   ├── schema.sql           # Nguồn: cấu trúc cơ sở dữ liệu
+│   ├── seed_data.sql        # Nguồn: dữ liệu mẫu
+│   ├── thong-bao.sql        # Nguồn: dữ liệu thông báo mẫu
+│   └── migrations/          # Nguồn: migration (và 00_TAT_CA_MIGRATIONS.sql sinh tự động)
 ├── docs/
 │   ├── TAI-LIEU-TRIEN-KHAI.md
 │   └── FEATURE_BACKLOG.md

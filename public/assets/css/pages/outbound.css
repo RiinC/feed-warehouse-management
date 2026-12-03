@@ -1,1 +1,741 @@
 /* Xuất kho: yêu cầu, FEFO, phiếu xuất (UC18-UC23) */
+
+.xk-form-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px 16px;
+    align-items: start;
+}
+
+.xk-form-grid > .field {
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.xk-form-grid .field input,
+.xk-form-grid .field select {
+    height: 38px;
+    box-sizing: border-box;
+}
+
+.xk-form-grid .field textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.xk-reason-field {
+    grid-column: 1 / -1;
+}
+
+.xk-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.xk-span-2 {
+    grid-column: span 2;
+}
+
+.xk-hidden {
+    display: none !important;
+}
+
+.xk-required {
+    color: var(--danger);
+}
+
+.xk-form-note {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+}
+
+.xk-form-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 18px;
+}
+
+.xk-lines-table {
+    min-width: 760px;
+}
+
+.xk-lines-table th,
+.xk-lines-table td {
+    vertical-align: middle;
+}
+
+.xk-lines-table tbody td {
+    height: 62px;
+    vertical-align: middle;
+}
+
+.xk-lines-table .xk-line-field {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.xk-lines-table .xk-line-field .err-msg {
+    max-width: 220px;
+    margin-top: 4px;
+    line-height: 1.35;
+}
+
+.xk-lines-table select,
+.xk-lines-table input[type="number"] {
+    width: 100%;
+    min-width: 110px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+}
+
+.xk-line-actions {
+    white-space: nowrap;
+}
+
+.xk-line-field {
+    margin-bottom: 0;
+}
+
+.xk-readonly {
+    background: #f3f6f9 !important;
+    color: #4b5563;
+}
+
+.xk-line-field.invalid select,
+.xk-line-field.invalid input {
+    border-color: var(--danger);
+}
+
+.xk-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px 20px;
+}
+
+.xk-summary-grid .label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.xk-summary-grid .value {
+    font-weight: 600;
+}
+
+.xk-fefo-page {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+    width: 100%;
+    padding-top: 4px;
+}
+
+.xk-fefo-card {
+    min-width: 0;
+    width: 100%;
+    scroll-margin-top: 76px;
+    margin: 14px 0 18px;
+}
+
+.xk-fefo-card .card-head {
+    min-height: 34px;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.xk-fefo-card .card-head h3 {
+    min-width: 0;
+    margin: 0;
+    line-height: 1.35;
+}
+
+.xk-fefo-card .xk-summary-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px 16px;
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+}
+
+.xk-fefo-card .xk-summary-grid > div {
+    min-width: 0;
+}
+
+.xk-fefo-card .xk-summary-grid .value {
+    line-height: 1.45;
+    white-space: nowrap;
+}
+
+.xk-fefo-status-card {
+    margin: 14px 0 18px;
+}
+
+.xk-fefo-status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.xk-fefo-status-row .label {
+    color: #4b5563;
+    font-weight: 700;
+}
+
+.xk-fefo-accept-form {
+    margin-top: 10px;
+}
+
+.xk-fefo-table .table-wrap {
+    overflow-x: auto;
+}
+
+.xk-fefo-table .table {
+    min-width: 980px;
+}
+
+.xk-fefo-table .table th,
+.xk-fefo-table .table td {
+    padding: 10px 12px;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.xk-fefo-table .table th:nth-child(1),
+.xk-fefo-table .table td:nth-child(1) {
+    width: 56px;
+    text-align: center;
+}
+
+.xk-fefo-table .table th.num,
+.xk-fefo-table .table td.num {
+    text-align: right;
+}
+
+@media (max-width: 1100px) {
+    .xk-fefo-card .xk-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .xk-fefo-card .card-head {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+
+    .xk-fefo-card .xk-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .xk-fefo-card .xk-summary-grid .value {
+        white-space: normal;
+    }
+}
+
+.xk-allocation-table {
+    min-width: 860px;
+}
+
+.xk-allocation-table input[type="number"] {
+    width: 120px;
+    padding: 7px 9px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    text-align: right;
+}
+
+@media (max-width: 640px) {
+    .xk-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .xk-reason-field {
+        grid-column: 1;
+    }
+
+    .xk-span-2 {
+        grid-column: span 1;
+    }
+}
+
+/* Trang tra cứu yêu cầu xuất kho: bộ lọc nằm một hàng ngang trên máy tính */
+.xk-search .filter-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(220px, auto);
+    align-items: flex-end;
+    gap: 4px 12px;
+}
+
+.xk-search .filter-grid > .field {
+    min-width: 0;
+    margin-bottom: 4px;
+}
+
+.xk-search .filter-grid > .filter-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    margin-bottom: 4px;
+    align-items: flex-end;
+    padding-bottom: 0;
+}
+
+.xk-search .filter-grid > .field input,
+.xk-search .filter-grid > .field select {
+    height: 36px;
+    box-sizing: border-box;
+}
+
+.xk-search .filter-grid > .filter-actions .btn {
+    height: 36px;
+    padding-top: 0;
+    padding-bottom: 0;
+    white-space: nowrap;
+}
+
+/* Bảng danh sách yêu cầu xuất kho */
+.xk-requests .w-actions {
+    width: 320px;
+    min-width: 320px;
+}
+
+.xk-requests .cell-actions {
+    width: 320px;
+    min-width: 320px;
+    white-space: nowrap;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.xk-requests .xk-action-buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+}
+
+.xk-requests .xk-action-buttons .btn {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    margin: 0;
+    padding: 5px 10px;
+    white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+    .xk-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .xk-reason-field {
+        grid-column: 1 / -1;
+    }
+
+    .xk-search .filter-grid {
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    }
+
+    .xk-search .filter-grid > .filter-actions {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 640px) {
+    .xk-search .filter-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .xk-search .filter-grid > .field,
+    .xk-search .filter-grid > .filter-actions {
+        width: 100%;
+    }
+}
+
+/* Chi tiết yêu cầu xuất kho */
+.xk-detail-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.xk-detail-info {
+    border-top: 3px solid var(--primary);
+}
+
+.xk-detail-info-title {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 14px;
+}
+
+.xk-detail-info-title h3 {
+    margin: 0;
+}
+
+.xk-detail-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.xk-detail-table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.xk-detail-table .xk-detail-info-col {
+    width: 28%;
+}
+
+.xk-detail-table .xk-detail-value-col {
+    width: 72%;
+}
+
+.xk-detail-table thead th {
+    height: 42px;
+    background: #edf4fa;
+    color: #355778;
+    font-weight: 700;
+    border-bottom: 1px solid #d9e3ec;
+    text-align: left;
+}
+
+.xk-detail-table th,
+.xk-detail-table td {
+    padding: 11px 14px;
+    border-bottom: 1px solid #edf1f4;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.xk-detail-table tbody th {
+    width: 28%;
+    color: #4b5563;
+    font-weight: 700;
+    background: #fafbfc;
+    text-align: left;
+}
+
+.xk-detail-table tbody th {
+    border-right: 1px solid #edf1f4;
+}
+
+.xk-detail-table tbody td {
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.xk-detail-table tbody tr:last-child th,
+.xk-detail-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.xk-detail-code-value {
+    color: var(--primary);
+    letter-spacing: .02em;
+}
+
+.xk-detail-order {
+    line-height: 1.5;
+}
+
+.xk-detail-info-head,
+.xk-detail-lines-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.xk-detail-info-head {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+}
+
+.xk-detail-code {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.xk-detail-code span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.xk-detail-code strong {
+    color: var(--primary);
+    font-size: 18px;
+    letter-spacing: .02em;
+}
+
+.xk-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px 24px;
+    padding-top: 18px;
+}
+
+.xk-detail-field {
+    min-width: 0;
+}
+
+.xk-detail-field .label,
+.xk-detail-support-item .label {
+    display: block;
+    color: var(--muted);
+    font-size: 12.5px;
+    margin-bottom: 5px;
+}
+
+.xk-detail-field .value {
+    display: block;
+    color: var(--text);
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.xk-detail-emphasis {
+    color: var(--primary) !important;
+}
+
+.xk-detail-support {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.xk-detail-support-item {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 12px 14px;
+}
+
+.xk-detail-support-item p {
+    margin: 0;
+    line-height: 1.55;
+}
+
+.xk-detail-rejection {
+    border-color: rgba(220, 38, 38, .25);
+    background: #fff7f7;
+}
+
+.xk-detail-lines {
+    padding: 0;
+    overflow: hidden;
+}
+
+.xk-detail-lines-head {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--line);
+    margin: 0;
+}
+
+.xk-detail-lines-head h3 {
+    margin: 0;
+}
+
+.xk-detail-count {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #eef4fb;
+    color: #355778;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.xk-detail-table .table-wrap {
+    max-height: 520px;
+    overflow: auto;
+}
+
+.xk-detail-table .table {
+    min-width: 760px;
+    margin: 0;
+}
+
+.xk-detail-table .table th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #edf3f8;
+    color: #355778;
+    font-weight: 700;
+    border-bottom-color: #d9e3ec;
+}
+
+.xk-detail-table .table td {
+    height: 48px;
+    border-bottom-color: #edf1f4;
+}
+
+.xk-detail-table .table tbody tr:hover td {
+    background: #f8fbfd;
+}
+
+.xk-detail-table .table td:nth-child(3),
+.xk-detail-table .table td:nth-child(4),
+.xk-detail-table .table td:nth-child(5),
+.xk-detail-table .table td:nth-child(6),
+.xk-detail-table .table td:nth-child(7) {
+    white-space: nowrap;
+}
+
+.xk-detail-actions {
+    justify-content: flex-end;
+    margin: 2px 0 18px;
+}
+
+.xk-approve-page {
+    display: flex;
+    flex-direction: column;
+}
+
+.xk-approve-actions-card {
+    margin-bottom: 18px;
+}
+
+.xk-approve-actions {
+    justify-content: flex-end;
+    margin: 0;
+}
+
+.xk-reject-form {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+}
+
+.xk-reject-form .field {
+    max-width: 720px;
+}
+
+.xk-reject-form textarea {
+    min-height: 96px;
+    resize: vertical;
+}
+
+@media (max-width: 640px) {
+    .xk-approve-actions,
+    .xk-reject-form .page-actions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .xk-approve-actions .btn,
+    .xk-reject-form .page-actions .btn {
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 1100px) {
+    .xk-detail-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .xk-detail-info-head,
+    .xk-detail-lines-head {
+        align-items: flex-start;
+    }
+
+    .xk-detail-code {
+        display: block;
+    }
+
+    .xk-detail-code strong {
+        display: block;
+        margin-top: 2px;
+    }
+
+    .xk-detail-grid,
+    .xk-detail-support {
+        grid-template-columns: 1fr;
+    }
+
+    .xk-detail-lines-head {
+        padding: 14px 16px;
+    }
+
+    .xk-detail-actions {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+    }
+
+    .xk-detail-actions .btn {
+        max-width: 100%;
+    }
+}
+
+/* R-11 (01/12/2026): dong bo giao dien xuat kho voi design system chung (components.css).
+   Chi override - khong sua rule cu, de khong pha bo cuc da co. */
+.xk-detail-table thead th,
+.xk-detail-table .table th {
+    height: auto;
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    border-bottom: 1px solid var(--line);
+}
+
+.xk-detail-table th,
+.xk-detail-table td,
+.xk-detail-table .table td {
+    height: auto;
+    padding: 10px 12px;
+    border-bottom-color: var(--line);
+}
+
+.xk-detail-table tbody th {
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.xk-detail-table {
+    border-color: var(--line);
+    border-radius: var(--radius);
+}
+
+.xk-detail-actions {
+    gap: 8px;
+}
+
+/* R-11 (01/12/2026): in phieu xuat kho - an dieu huong/nut thao tac, bang khong cat trang. */
+@media print {
+    .app-sidebar, .app-header, .app-topbar, .sidebar, .page-actions, .btn,
+    .xk-detail-actions, .xk-fefo-accept-form, .pagination, .breadcrumb { display: none !important; }
+    .app-main, .app-content, main { margin: 0 !important; padding: 0 !important; }
+    .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; margin: 0 0 12px !important; }
+    .xk-detail-table .table-wrap { max-height: none !important; overflow: visible !important; }
+    .xk-detail-table .table { min-width: 0 !important; }
+    .xk-detail-table .table th { position: static !important; }
+    body { background: #fff !important; }
+}

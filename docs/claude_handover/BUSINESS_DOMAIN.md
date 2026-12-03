@@ -1,0 +1,4 @@
+# BUSINESS DOMAIN
+Chi tiết nghiệp vụ + quyết định đã chốt: `docs/BUSINESS_DECISIONS.md`, `docs/APPROVAL_WORKFLOW.md`, `docs/WAREHOUSE_DATA_SCOPE.md`.
+**Đối tượng**: Kho → Khu vực → Vị trí; Hàng hóa (5 nhóm) → Lô → Tồn kho. **BTP lưu tại kho nguyên liệu**, không có kho BTP riêng.
+**Quy tắc cốt lõi**: chứng từ nhập phải chỉ định 1 kho nhận; chỉ lô đạt QC mới nhập kho; gán vị trí không đổi tổng tồn; điều chuyển chỉ trong cùng kho; YCXK do NV lập → QL cùng kho hoặc BGĐ duyệt, do QL lập → chỉ BGĐ duyệt; FEFO khi xuất (loại lô hết hạn/chưa QC/đang cách ly); kiểm kê chỉ điều chỉnh tồn sau khi phương án được BGĐ duyệt; hàng bất thường vào `soLuongCachLy` (không xuất/FEFO được).

@@ -20,7 +20,13 @@ final class Permission
             return false;
         }
         if ($role === ROLE_ADMIN) {
-            return true;
+            // G-6/Q-C7: admin chỉ XEM dữ liệu nghiệp vụ (không tham gia giao dịch kho).
+            if (in_array($action, ['view', 'inventory', 'history'], true)) {
+                return true;
+            }
+            // Chức năng quản trị hệ thống (quản lý tài khoản, chỉ định kho nhận...) phải
+            // được cấp riêng cho ROLE_ADMIN trong ma trận — không mặc định.
+            return in_array($role, self::matrix()[$module][$action] ?? [], true);
         }
         return in_array($role, self::matrix()[$module][$action] ?? [], true);
     }

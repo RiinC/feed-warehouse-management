@@ -1,0 +1,6 @@
+# ROUTE & NAVIGATION MAP
+Tổng **58 GET + 57 POST**; mọi route trỏ Controller/action tồn tại và có `action` trong ma trận quyền (kiểm bằng script: 0 lỗi).
+Nhóm: `hang-hoa`, `lo-hang`, `tiep-nhan`, `chat-luong`, `nhap-kho`(+history), `vi-tri-luu-tru`, `gan-lo-hang`, `dieu-chuyen`(+approve/execute/cancel), `xuat-kho/yeu-cau`(+create/store/edit/update/detail/approve/approve-director), `xuat-kho/fefo`, `xuat-kho/phieu-xuat`(+store/approve), `kiem-ke`(+create/record/reconcile/handle-discrepancy/propose/approve/reject/execute/close/cancel/print), `hang-bat-thuong`(+detect/propose/approve/reject/execute/print), `ton-kho`, `bao-cao`(+han-su-dung/send/history/detail/read/delete), `thong-ke`, `tai-khoan`(+phancong/nhanvien/phanquyen/kho-lam-viec), `ca-nhan`, `thong-bao`, `login`/`logout`.
+**Sidebar** dựng từ `config/menu-layout.php` theo vai trò (`core/Menu.php`): mục không có quyền tự ẩn; nhóm còn 1 mục thành mục đơn. “Trang cá nhân” có ở cả 5 vai trò.
+**Nút thao tác** hiện theo `can(module, action)` **và** trạng thái bản ghi.
+**Khi thêm route mới**: khai báo ở `routes/web.php` (kèm module/action) → thêm quyền `config/permissions.php` → thêm mục sidebar nếu là trang chính.

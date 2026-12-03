@@ -43,12 +43,20 @@ if (config('debug')) {
 
 // Lỗi không bắt được: hiện chi tiết khi debug, ngược lại chỉ hiện thông báo chung
 set_exception_handler(function (Throwable $ex): void {
+    // Luôn ghi log phía máy chủ (error_log của PHP/Apache); không đưa chi tiết ra giao diện khi chạy thật.
+    error_log('[FeedWare] ' . get_class($ex) . ': ' . $ex->getMessage() . ' @ ' . $ex->getFile() . ':' . $ex->getLine());
     if (!headers_sent()) {
         http_response_code(500);
     }
-    echo config('debug')
-        ? '<pre>' . e(get_class($ex) . ': ' . $ex->getMessage() . "\n" . $ex->getTraceAsString()) . '</pre>'
-        : 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.';
+    if (config('debug')) {
+        echo '<pre>' . e(get_class($ex) . ': ' . $ex->getMessage() . "\n" . $ex->getTraceAsString()) . '</pre>';
+        return;
+    }
+    try {
+        (new \App\Controllers\ErrorController())->show(500);
+    } catch (Throwable $inner) {
+        echo 'Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.';
+    }
 });
 
 if (session_status() === PHP_SESSION_NONE) {

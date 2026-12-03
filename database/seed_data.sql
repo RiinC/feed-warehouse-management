@@ -1,3 +1,17 @@
+-- =====================================================================
+-- FeedWare - DỮ LIỆU MẪU (seed_data.sql)
+-- Chạy SAU schema.sql, TRƯỚC thong-bao.sql. Chỉ 3 tệp này là đủ để
+-- dựng CSDL đầy đủ; không còn file migration riêng lẻ.
+-- Lưu ý: 7 vị trí kệ (VT010101010001, VT010102010002, VT010201010003,
+-- VT010202010004, VT010201010045, VT010202010046, VT010102010020) đã
+-- được đặt sucChuaToiDa bằng tồn thực tế + dự phòng, để không vi phạm
+-- ràng buộc sức chứa của Module 3.
+-- =====================================================================
+-- USE `feed_wms`;
+
+-- SET NAMES utf8mb4;
+
+START TRANSACTION;
 
 -- [01/38] Kho | 6 dong
 -- 6 kho vật lý đại diện toàn bộ hoạt động nhà máy thức ăn chăn nuôi
@@ -234,10 +248,10 @@ INSERT INTO `KhuVuc` (`maKhuVuc`, `maKho`, `tenKhuVuc`, `loaiKhuVuc`, `trangThai
 -- [08/38] ViTriLuuTru | 98 dong
 -- 96 vị trí (3 kệ x 2 tầng cho 5 khu lưu trữ chính; 6 vị trí mặt sàn cho 11 khu vực còn lại)
 INSERT INTO `ViTriLuuTru` (`maViTri`, `tenViTri`, `maKhuVuc`, `day`, `ke`, `tang`, `o`, `sucChuaToiDa`, `trangThai`) VALUES
-  ('VT010101010001', 'Kệ 01 - Tầng 01 - Ô 01', 'KV010001', '01', '01', '01', '01', 8000, 'Đang chứa hàng'),
-  ('VT010102010002', 'Kệ 01 - Tầng 02 - Ô 01', 'KV010001', '01', '01', '02', '01', 8000, 'Đang chứa hàng'),
-  ('VT010201010003', 'Kệ 02 - Tầng 01 - Ô 01', 'KV010001', '01', '02', '01', '01', 8000, 'Đang chứa hàng'),
-  ('VT010202010004', 'Kệ 02 - Tầng 02 - Ô 01', 'KV010001', '01', '02', '02', '01', 8000, 'Đang chứa hàng'),
+  ('VT010101010001', 'Kệ 01 - Tầng 01 - Ô 01', 'KV010001', '01', '01', '01', '01', 52000, 'Đang chứa hàng'),
+  ('VT010102010002', 'Kệ 01 - Tầng 02 - Ô 01', 'KV010001', '01', '01', '02', '01', 32000, 'Đang chứa hàng'),
+  ('VT010201010003', 'Kệ 02 - Tầng 01 - Ô 01', 'KV010001', '01', '02', '01', '01', 48000, 'Đang chứa hàng'),
+  ('VT010202010004', 'Kệ 02 - Tầng 02 - Ô 01', 'KV010001', '01', '02', '02', '01', 28000, 'Đang chứa hàng'),
   ('VT010301010005', 'Kệ 03 - Tầng 01 - Ô 01', 'KV010001', '01', '03', '01', '01', 8000, 'Đang chứa hàng'),
   ('VT010302010006', 'Kệ 03 - Tầng 02 - Ô 01', 'KV010001', '01', '03', '02', '01', 8000, 'Đang chứa hàng'),
   ('VT010000010007', 'Sàn - Ô 01', 'KV020001', '01', '00', '00', '01', 10000, 'Đang để trống'),
@@ -253,7 +267,7 @@ INSERT INTO `ViTriLuuTru` (`maViTri`, `tenViTri`, `maKhuVuc`, `day`, `ke`, `tang
   ('VT010000050017', 'Sàn - Ô 05', 'KV030001', '01', '00', '00', '05', 2000, 'Đang để trống'),
   ('VT010000060018', 'Sàn - Ô 06', 'KV030001', '01', '00', '00', '06', 2000, 'Đang để trống'),
   ('VT010101010019', 'Kệ 01 - Tầng 01 - Ô 01', 'KV010002', '01', '01', '01', '01', 5000, 'Đang chứa hàng'),
-  ('VT010102010020', 'Kệ 01 - Tầng 02 - Ô 01', 'KV010002', '01', '01', '02', '01', 5000, 'Đang chứa hàng'),
+  ('VT010102010020', 'Kệ 01 - Tầng 02 - Ô 01', 'KV010002', '01', '01', '02', '01', 6000, 'Đang chứa hàng'),
   ('VT010201010021', 'Kệ 02 - Tầng 01 - Ô 01', 'KV010002', '01', '02', '01', '01', 5000, 'Đang chứa hàng'),
   ('VT010202010022', 'Kệ 02 - Tầng 02 - Ô 01', 'KV010002', '01', '02', '02', '01', 5000, 'Đang chứa hàng'),
   ('VT010301010023', 'Kệ 03 - Tầng 01 - Ô 01', 'KV010002', '01', '03', '01', '01', 5000, 'Đang chứa hàng'),
@@ -278,8 +292,8 @@ INSERT INTO `ViTriLuuTru` (`maViTri`, `tenViTri`, `maKhuVuc`, `day`, `ke`, `tang
   ('VT010000060042', 'Sàn - Ô 06', 'KV050001', '01', '00', '00', '06', 8000, 'Đang để trống'),
   ('VT010101010043', 'Kệ 01 - Tầng 01 - Ô 01', 'KV010003', '01', '01', '01', '01', 4000, 'Đang chứa hàng'),
   ('VT010102010044', 'Kệ 01 - Tầng 02 - Ô 01', 'KV010003', '01', '01', '02', '01', 4000, 'Đang chứa hàng'),
-  ('VT010201010045', 'Kệ 02 - Tầng 01 - Ô 01', 'KV010003', '01', '02', '01', '01', 4000, 'Đang chứa hàng'),
-  ('VT010202010046', 'Kệ 02 - Tầng 02 - Ô 01', 'KV010003', '01', '02', '02', '01', 4000, 'Đang chứa hàng'),
+  ('VT010201010045', 'Kệ 02 - Tầng 01 - Ô 01', 'KV010003', '01', '02', '01', '01', 27000, 'Đang chứa hàng'),
+  ('VT010202010046', 'Kệ 02 - Tầng 02 - Ô 01', 'KV010003', '01', '02', '02', '01', 27000, 'Đang chứa hàng'),
   ('VT010301010047', 'Kệ 03 - Tầng 01 - Ô 01', 'KV010003', '01', '03', '01', '01', 4000, 'Đang để trống'),
   ('VT010302010048', 'Kệ 03 - Tầng 02 - Ô 01', 'KV010003', '01', '03', '02', '01', 4000, 'Đang để trống'),
   ('VT010000010049', 'Sàn - Ô 01', 'KV020003', '01', '00', '00', '01', 2000, 'Đang để trống'),
@@ -1948,38 +1962,38 @@ INSERT INTO `ChiTietPhieuXuatKho` (`maPhieuXuat`, `maLoHang`, `maViTri`, `soLuon
 
 -- [32/38] BienBanKiemKe | 23 dong
 INSERT INTO `BienBanKiemKe` (`maBienBanKiemKe`, `maKho`, `maKhuVuc`, `maNhanVienTruongDoan`, `ngayBatDau`, `ngayKetThuc`, `loaiKiemKe`, `trangThai`, `ghiChu`) VALUES
-  ('BBKK2611110004', 'K050001', 'KV010005', 'NV000008', '2026-10-27 15:00:00', '2026-10-27 17:00:00', 'Định kỳ', 'Đã hoàn thành', 'Kiểm kê định kỳ cuối tháng 10 trung tâm phân phối K05'),
-  ('BBKK2607270003', 'K010001', 'KV010001', 'NV000003', '2026-07-27 08:00:00', '2026-07-27 11:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-07 đợt 3'),
-  ('BBKK2608270003', 'K010001', 'KV010001', 'NV000003', '2026-08-27 08:00:00', '2026-08-27 11:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-08 đợt 3'),
-  ('BBKK2609270003', 'K010001', 'KV010001', 'NV000003', '2026-09-27 08:00:00', '2026-09-27 11:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-09 đợt 3'),
-  ('BBKK2607250004', 'K020001', 'KV010002', 'NV000005', '2026-07-25 08:00:00', '2026-07-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê thành phẩm tháng 2026-07'),
-  ('BBKK2608250004', 'K020001', 'KV010002', 'NV000005', '2026-08-25 08:00:00', '2026-08-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê thành phẩm tháng 2026-08'),
-  ('BBKK2609250004', 'K020001', 'KV010002', 'NV000005', '2026-09-25 08:00:00', '2026-09-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê thành phẩm tháng 2026-09'),
-  ('BBKK2610257004', 'K020001', 'KV010002', 'NV000005', '2026-10-25 08:00:00', '2026-10-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê thành phẩm tháng 2026-10'),
-  ('BBKK2611258004', 'K020001', 'KV010002', 'NV000005', '2026-11-25 08:00:00', '2026-11-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê thành phẩm tháng 2026-11'),
-  ('BBKK2611090001', 'K010001', 'KV010001', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Định kỳ', 'Đã hoàn thành', 'Đã duyệt 2 sai lệch và lập 2 phiếu điều chỉnh'),
-  ('BBKK2611090002', 'K010001', 'KV010001', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Đột xuất', 'Đã hoàn thành', 'Hoàn thành nhưng chưa phê duyệt điều chỉnh'),
-  ('BBKK2611100001', 'K010001', 'KV010001', 'NV000003', '2026-10-27 14:00:00', NULL, 'Định kỳ', 'Đang kiểm kê', 'Mới kiểm một phần, không có dòng cho vị trí chưa đếm'),
+  ('BBKK2611110004', 'K050001', 'KV010005', 'NV000008', '2026-10-27 15:00:00', '2026-10-27 17:00:00', 'Định kỳ', 'Hoàn tất', 'Kiểm kê định kỳ cuối tháng 10 trung tâm phân phối K05'),
+  ('BBKK2607270003', 'K010001', 'KV010001', 'NV000003', '2026-07-27 08:00:00', '2026-07-27 11:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-07 đợt 3'),
+  ('BBKK2608270003', 'K010001', 'KV010001', 'NV000003', '2026-08-27 08:00:00', '2026-08-27 11:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-08 đợt 3'),
+  ('BBKK2609270003', 'K010001', 'KV010001', 'NV000003', '2026-09-27 08:00:00', '2026-09-27 11:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-09 đợt 3'),
+  ('BBKK2607250004', 'K020001', 'KV010002', 'NV000005', '2026-07-25 08:00:00', '2026-07-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê thành phẩm tháng 2026-07'),
+  ('BBKK2608250004', 'K020001', 'KV010002', 'NV000005', '2026-08-25 08:00:00', '2026-08-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê thành phẩm tháng 2026-08'),
+  ('BBKK2609250004', 'K020001', 'KV010002', 'NV000005', '2026-09-25 08:00:00', '2026-09-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê thành phẩm tháng 2026-09'),
+  ('BBKK2610257004', 'K020001', 'KV010002', 'NV000005', '2026-10-25 08:00:00', '2026-10-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê thành phẩm tháng 2026-10'),
+  ('BBKK2611258004', 'K020001', 'KV010002', 'NV000005', '2026-11-25 08:00:00', '2026-11-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê thành phẩm tháng 2026-11'),
+  ('BBKK2611090001', 'K010001', 'KV010001', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Định kỳ', 'Hoàn tất', 'Đã duyệt 2 sai lệch và lập 2 phiếu điều chỉnh'),
+  ('BBKK2611090002', 'K010001', 'KV010001', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Đột xuất', 'Hoàn tất', 'Hoàn thành nhưng chưa phê duyệt điều chỉnh'),
+  ('BBKK2611100001', 'K010001', 'KV010001', 'NV000003', '2026-10-27 14:00:00', NULL, 'Định kỳ', 'Đang xử lý', 'Mới kiểm một phần, không có dòng cho vị trí chưa đếm'),
   ('BBKK2611100002', 'K010001', 'KV010001', 'NV000003', '2026-10-27 14:00:00', NULL, 'Đột xuất', 'Đã hủy', 'Biên bản hủy, ngayKetThuc NULL theo phương án đang áp dụng'),
-  ('BBKK2611090003', 'K030001', 'KV010003', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Kết quả theo mặt hàng phụ gia'),
-  ('BBKK2611090004', 'K020001', 'KV010002', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Theo mặt hàng thành phẩm'),
-  ('BBKK2611090005', 'K040001', 'KV010004', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Định kỳ', 'Đã hoàn thành', 'Kiểm kê bao bì không có sai số'),
-    ('BBKK2611110001', 'K010001', 'KV010001', 'NV000003', '2026-10-27 15:00:00', '2026-10-27 17:00:00', 'Định kỳ', 'Đã hoàn thành', 'Kiểm kê định kỳ cuối tháng 10 kho nguyên liệu K01'),
-    ('BBKK2611110002', 'K020001', 'KV010002', 'NV000003', '2026-10-27 16:00:00', NULL, 'Đột xuất', 'Đang kiểm kê', 'Kiểm tra đột xuất kho thành phẩm sau ca đóng bao'),
-    ('BBKK2611110003', 'K030001', 'KV010003', 'NV000003', '2026-10-27 16:30:00', '2026-10-27 17:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Kiểm kê chuyên đề phụ gia và vi chất'),
-    ('BBKK2607250001', 'K010001', 'KV010001', 'NV000003', '2026-07-25 08:00:00', '2026-07-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-07 đợt 1'),
-    ('BBKK2607260002', 'K010001', 'KV010001', 'NV000003', '2026-07-26 08:00:00', '2026-07-26 11:30:00', 'Đột xuất', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-07 đợt 2'),
-    ('BBKK2608250001', 'K010001', 'KV010001', 'NV000003', '2026-08-25 08:00:00', '2026-08-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-08 đợt 1'),
-    ('BBKK2608260002', 'K010001', 'KV010001', 'NV000003', '2026-08-26 08:00:00', '2026-08-26 11:30:00', 'Đột xuất', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-08 đợt 2'),
-    ('BBKK2609250001', 'K010001', 'KV010001', 'NV000003', '2026-09-25 08:00:00', '2026-09-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-09 đợt 1'),
-    ('BBKK2609260002', 'K010001', 'KV010001', 'NV000003', '2026-09-26 08:00:00', '2026-09-26 11:30:00', 'Đột xuất', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-09 đợt 2'),
-    ('BBKK2610257001', 'K010001', 'KV010001', 'NV000003', '2026-10-25 08:00:00', '2026-10-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-10 đợt 1'),
-    ('BBKK2610267002', 'K010001', 'KV010001', 'NV000003', '2026-10-26 08:00:00', '2026-10-26 11:30:00', 'Đột xuất', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-10 đợt 2'),
-    ('BBKK2610277003', 'K010001', 'KV010001', 'NV000003', '2026-10-27 08:00:00', '2026-10-27 11:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-10 đợt 3'),
-    ('BBKK2611258001', 'K010001', 'KV010001', 'NV000003', '2026-11-25 08:00:00', '2026-11-25 11:30:00', 'Định kỳ', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-11 đợt 1'),
-    ('BBKK2611268002', 'K010001', 'KV010001', 'NV000003', '2026-11-26 08:00:00', '2026-11-26 11:30:00', 'Đột xuất', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-11 đợt 2'),
-    ('BBKK2611278003', 'K010001', 'KV010001', 'NV000003', '2026-11-27 08:00:00', '2026-11-27 11:30:00', 'Theo mặt hàng', 'Đã hoàn thành', 'Đợt kiểm kê tháng 2026-11 đợt 3'),
-  ('BBKK2611169901', 'K060001', 'KV030099', 'NV000021', '2026-11-16 10:00:00', NULL, 'Đột xuất', 'Đang kiểm kê', 'Kiểm kê đột xuất khu cách ly hàng lỗi');
+  ('BBKK2611090003', 'K030001', 'KV010003', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Theo mặt hàng', 'Hoàn tất', 'Kết quả theo mặt hàng phụ gia'),
+  ('BBKK2611090004', 'K020001', 'KV010002', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Theo mặt hàng', 'Hoàn tất', 'Theo mặt hàng thành phẩm'),
+  ('BBKK2611090005', 'K040001', 'KV010004', 'NV000003', '2026-10-26 14:00:00', '2026-10-26 16:00:00', 'Định kỳ', 'Hoàn tất', 'Kiểm kê bao bì không có sai số'),
+    ('BBKK2611110001', 'K010001', 'KV010001', 'NV000003', '2026-10-27 15:00:00', '2026-10-27 17:00:00', 'Định kỳ', 'Hoàn tất', 'Kiểm kê định kỳ cuối tháng 10 kho nguyên liệu K01'),
+    ('BBKK2611110002', 'K020001', 'KV010002', 'NV000003', '2026-10-27 16:00:00', NULL, 'Đột xuất', 'Đang xử lý', 'Kiểm tra đột xuất kho thành phẩm sau ca đóng bao'),
+    ('BBKK2611110003', 'K030001', 'KV010003', 'NV000003', '2026-10-27 16:30:00', '2026-10-27 17:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Kiểm kê chuyên đề phụ gia và vi chất'),
+    ('BBKK2607250001', 'K010001', 'KV010001', 'NV000003', '2026-07-25 08:00:00', '2026-07-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-07 đợt 1'),
+    ('BBKK2607260002', 'K010001', 'KV010001', 'NV000003', '2026-07-26 08:00:00', '2026-07-26 11:30:00', 'Đột xuất', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-07 đợt 2'),
+    ('BBKK2608250001', 'K010001', 'KV010001', 'NV000003', '2026-08-25 08:00:00', '2026-08-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-08 đợt 1'),
+    ('BBKK2608260002', 'K010001', 'KV010001', 'NV000003', '2026-08-26 08:00:00', '2026-08-26 11:30:00', 'Đột xuất', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-08 đợt 2'),
+    ('BBKK2609250001', 'K010001', 'KV010001', 'NV000003', '2026-09-25 08:00:00', '2026-09-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-09 đợt 1'),
+    ('BBKK2609260002', 'K010001', 'KV010001', 'NV000003', '2026-09-26 08:00:00', '2026-09-26 11:30:00', 'Đột xuất', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-09 đợt 2'),
+    ('BBKK2610257001', 'K010001', 'KV010001', 'NV000003', '2026-10-25 08:00:00', '2026-10-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-10 đợt 1'),
+    ('BBKK2610267002', 'K010001', 'KV010001', 'NV000003', '2026-10-26 08:00:00', '2026-10-26 11:30:00', 'Đột xuất', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-10 đợt 2'),
+    ('BBKK2610277003', 'K010001', 'KV010001', 'NV000003', '2026-10-27 08:00:00', '2026-10-27 11:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-10 đợt 3'),
+    ('BBKK2611258001', 'K010001', 'KV010001', 'NV000003', '2026-11-25 08:00:00', '2026-11-25 11:30:00', 'Định kỳ', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-11 đợt 1'),
+    ('BBKK2611268002', 'K010001', 'KV010001', 'NV000003', '2026-11-26 08:00:00', '2026-11-26 11:30:00', 'Đột xuất', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-11 đợt 2'),
+    ('BBKK2611278003', 'K010001', 'KV010001', 'NV000003', '2026-11-27 08:00:00', '2026-11-27 11:30:00', 'Theo mặt hàng', 'Hoàn tất', 'Đợt kiểm kê tháng 2026-11 đợt 3'),
+  ('BBKK2611169901', 'K060001', 'KV030099', 'NV000021', '2026-11-16 10:00:00', NULL, 'Đột xuất', 'Đang xử lý', 'Kiểm kê đột xuất khu cách ly hàng lỗi');
 
 -- [33/38] KetQuaKiemKe | 58 dong
 -- Sổ sách/thực tế chênh lệch; số 0 là đã kiểm đếm
@@ -2164,23 +2178,23 @@ INSERT INTO `PhuongAnXuLy` (`maPhuongAn`, `maChenhLech`, `maHangBatThuong`, `bie
 -- [37/38] PhieuDieuChinhTonKho | 17 dong
 -- Đủ Tăng/Giảm/Hủy; chỉ DaThiHanh ảnh hưởng tồn
 INSERT INTO `PhieuDieuChinhTonKho` (`maPhieuDieuChinh`, `maPhuongAn`, `maLoHang`, `maViTri`, `loaiDieuChinh`, `soLuongDieuChinh`, `maNhanVienThiHanh`, `ngayThiHanh`, `trangThai`, `ghiChu`) VALUES
-  ('PDCTK2611090001', 'PAXL2611090001', 'LO2611020001', 'VT010301010005', 'Giam', 20, 'NV000003', '2026-10-26 18:00:00', 'Đã thi hành', 'Phiếu điều chỉnh riceDecrease; chỉ DaThiHanh ghi sổ'),
-  ('PDCTK2611090002', 'PAXL2611090002', 'LO2611010003', 'VT010202010004', 'Tang', 10, 'NV000003', '2026-10-26 18:00:00', 'Đã thi hành', 'Phiếu điều chỉnh soyIncrease; chỉ DaThiHanh ghi sổ'),
-  ('PDCTK2611090003', 'PAXL2611090009', 'LO2611020005', 'VT010101010043', 'Giam', 1, 'NV000003', '2026-10-26 18:00:00', 'Đã hủy', 'Phiếu điều chỉnh canceledAdjust; chỉ DaThiHanh ghi sổ'),
-  ('PDCTK2611090004', 'PAXL2611090004', 'LO2611010001', 'VT010101010001', 'Tang', 10, 'NV000003', '2026-10-26 18:00:00', 'Đã hủy', 'Phiếu điều chỉnh tăng bị hủy do phương án xử lý bị từ chối'),
-    ('PDCTK2611100001', 'PAXL2611100004', 'LO2611010003', 'VT010202010004', 'Giam', 10, 'NV000003', '2026-10-27 18:30:00', 'Đã thi hành', 'Điều chỉnh giảm 10 kg cám gạo theo BBKK2611110001'),
-    ('PDCTK2611100002', 'PAXL2611100005', 'LO2611010001', 'VT010102010080', 'Tang', 10, 'NV000003', '2026-10-27 18:30:00', 'Đã thi hành', 'Điều chỉnh tăng 10 kg ngô hạt theo BBKK2611110004'),
-    ('PDCTK2611100003', 'PAXL2611100002', 'LO2611020003', 'VT010000010013', 'Giam', 15, 'NV000003', '2026-10-27 17:30:00', 'Đã hủy', 'Hủy phiếu điều chỉnh giảm do PAXL2611100002 bị từ chối phê duyệt'),
-    ('PDCTK2607250001', 'PAXL2607250001', 'LO2607040001', 'VT010101010001', 'Giam', 10, 'NV000003', '2026-07-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
-    ('PDCTK2607250002', 'PAXL2607250002', 'LO2607040001', 'VT010301010005', 'Tang', 10, 'NV000003', '2026-07-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
-    ('PDCTK2608250001', 'PAXL2608250001', 'LO2608040001', 'VT010101010001', 'Giam', 10, 'NV000003', '2026-08-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
-    ('PDCTK2608250002', 'PAXL2608250002', 'LO2608040001', 'VT010301010005', 'Tang', 10, 'NV000003', '2026-08-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
-    ('PDCTK2609250001', 'PAXL2609250001', 'LO2609040001', 'VT010101010001', 'Giam', 10, 'NV000003', '2026-09-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
-    ('PDCTK2609250002', 'PAXL2609250002', 'LO2609040001', 'VT010301010005', 'Tang', 10, 'NV000003', '2026-09-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
-    ('PDCTK2610257001', 'PAXL2610257001', 'LO2610047001', 'VT010101010001', 'Giam', 10, 'NV000003', '2026-10-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
-    ('PDCTK2610257002', 'PAXL2610257002', 'LO2610047001', 'VT010301010005', 'Tang', 10, 'NV000003', '2026-10-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
-    ('PDCTK2611258001', 'PAXL2611258001', 'LO2611048001', 'VT010101010001', 'Giam', 10, 'NV000003', '2026-11-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
-    ('PDCTK2611258002', 'PAXL2611258002', 'LO2611048001', 'VT010301010005', 'Tang', 10, 'NV000003', '2026-11-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet');
+  ('PDCTK2611090001', 'PAXL2611090001', 'LO2611020001', 'VT010301010005', 'Giảm', 20, 'NV000003', '2026-10-26 18:00:00', 'Đã thi hành', 'Phiếu điều chỉnh riceDecrease; chỉ DaThiHanh ghi sổ'),
+  ('PDCTK2611090002', 'PAXL2611090002', 'LO2611010003', 'VT010202010004', 'Tăng', 10, 'NV000003', '2026-10-26 18:00:00', 'Đã thi hành', 'Phiếu điều chỉnh soyIncrease; chỉ DaThiHanh ghi sổ'),
+  ('PDCTK2611090003', 'PAXL2611090009', 'LO2611020005', 'VT010101010043', 'Giảm', 1, 'NV000003', '2026-10-26 18:00:00', 'Đã hủy', 'Phiếu điều chỉnh canceledAdjust; chỉ DaThiHanh ghi sổ'),
+  ('PDCTK2611090004', 'PAXL2611090004', 'LO2611010001', 'VT010101010001', 'Tăng', 10, 'NV000003', '2026-10-26 18:00:00', 'Đã hủy', 'Phiếu điều chỉnh tăng bị hủy do phương án xử lý bị từ chối'),
+    ('PDCTK2611100001', 'PAXL2611100004', 'LO2611010003', 'VT010202010004', 'Giảm', 10, 'NV000003', '2026-10-27 18:30:00', 'Đã thi hành', 'Điều chỉnh giảm 10 kg cám gạo theo BBKK2611110001'),
+    ('PDCTK2611100002', 'PAXL2611100005', 'LO2611010001', 'VT010102010080', 'Tăng', 10, 'NV000003', '2026-10-27 18:30:00', 'Đã thi hành', 'Điều chỉnh tăng 10 kg ngô hạt theo BBKK2611110004'),
+    ('PDCTK2611100003', 'PAXL2611100002', 'LO2611020003', 'VT010000010013', 'Giảm', 15, 'NV000003', '2026-10-27 17:30:00', 'Đã hủy', 'Hủy phiếu điều chỉnh giảm do PAXL2611100002 bị từ chối phê duyệt'),
+    ('PDCTK2607250001', 'PAXL2607250001', 'LO2607040001', 'VT010101010001', 'Giảm', 10, 'NV000003', '2026-07-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
+    ('PDCTK2607250002', 'PAXL2607250002', 'LO2607040001', 'VT010301010005', 'Tăng', 10, 'NV000003', '2026-07-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
+    ('PDCTK2608250001', 'PAXL2608250001', 'LO2608040001', 'VT010101010001', 'Giảm', 10, 'NV000003', '2026-08-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
+    ('PDCTK2608250002', 'PAXL2608250002', 'LO2608040001', 'VT010301010005', 'Tăng', 10, 'NV000003', '2026-08-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
+    ('PDCTK2609250001', 'PAXL2609250001', 'LO2609040001', 'VT010101010001', 'Giảm', 10, 'NV000003', '2026-09-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
+    ('PDCTK2609250002', 'PAXL2609250002', 'LO2609040001', 'VT010301010005', 'Tăng', 10, 'NV000003', '2026-09-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
+    ('PDCTK2610257001', 'PAXL2610257001', 'LO2610047001', 'VT010101010001', 'Giảm', 10, 'NV000003', '2026-10-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
+    ('PDCTK2610257002', 'PAXL2610257002', 'LO2610047001', 'VT010301010005', 'Tăng', 10, 'NV000003', '2026-10-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet'),
+    ('PDCTK2611258001', 'PAXL2611258001', 'LO2611048001', 'VT010101010001', 'Giảm', 10, 'NV000003', '2026-11-25 15:00:00', 'Đã thi hành', 'Điều chỉnh giảm hao hụt định mức'),
+    ('PDCTK2611258002', 'PAXL2611258002', 'LO2611048001', 'VT010301010005', 'Tăng', 10, 'NV000003', '2026-11-25 15:30:00', 'Đã thi hành', 'Điều chỉnh tăng khớp pallet');
 
 -- [38/38] BienBanTraHang | 22 dong
 -- Chờ/đã trả/NCC từ chối; ngày trả chỉ khi DaTraHang
@@ -2210,6 +2224,26 @@ INSERT INTO `BienBanTraHang` (`maBienBanTraHang`, `maLoHang`, `maPhieuGiao`, `so
 
 
 COMMIT;
+
+-- ---------------------------------------------------------------------
+-- [39-40] Pham vi vi tri + so sach dong bang cho cac bien ban kiem ke mau (UC24)
+--   Dan xuat tu KetQuaKiemKe da seed de du lieu mau tu nhat quan (bien ban da ghi ket qua
+--   thi phai co pham vi vi tri + snapshot tuong ung).
+-- ---------------------------------------------------------------------
+INSERT INTO `PhamViKiemKe` (`maBienBanKiemKe`, `maViTri`, `trangThaiKiemTra`, `maNhanVienKiemTra`, `thoiDiemKiemTra`)
+SELECT q.`maBienBanKiemKe`, q.`maViTri`, 'Đã kiểm tra', MIN(q.`maNhanVienKiemKe`), MIN(b.`ngayBatDau`) + INTERVAL 2 HOUR
+FROM `KetQuaKiemKe` q
+JOIN `BienBanKiemKe` b ON b.`maBienBanKiemKe` = q.`maBienBanKiemKe`
+GROUP BY q.`maBienBanKiemKe`, q.`maViTri`;
+
+INSERT INTO `SnapshotTonKhoKiemKe` (`maBienBanKiemKe`, `maLoHang`, `maViTri`, `soLuongTon`, `soLuongDaGiu`)
+SELECT q.`maBienBanKiemKe`, q.`maLoHang`, q.`maViTri`, q.`soLuongSoSach`,
+       LEAST(COALESCE((SELECT t.`soLuongDaGiu` FROM `TonKho` t
+                       WHERE t.`maLoHang` = q.`maLoHang` AND t.`maViTri` = q.`maViTri`), 0), q.`soLuongSoSach`)
+FROM `KetQuaKiemKe` q
+WHERE NOT EXISTS (SELECT 1 FROM `SnapshotTonKhoKiemKe` s
+                  WHERE s.`maBienBanKiemKe` = q.`maBienBanKiemKe`
+                    AND s.`maLoHang` = q.`maLoHang` AND s.`maViTri` = q.`maViTri`);
 
 -- =====================================================================
 -- DOI SOAT SAU IMPORT: Chay cac SELECT nay de kiem tra du lieu (READ-ONLY)

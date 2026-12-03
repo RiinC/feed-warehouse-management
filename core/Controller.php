@@ -43,4 +43,18 @@ abstract class Controller
     {
         return Request::input($key, $default);
     }
+
+    /** Giá trị GET dạng chuỗi đã trim; mảng/kiểu lạ (vd ?id[]=1) -> chuỗi rỗng, không gây lỗi 500. */
+    protected function getString(string $key): string
+    {
+        $value = Request::get($key, '');
+        return is_scalar($value) ? trim((string)$value) : '';
+    }
+
+    /** Giá trị POST dạng chuỗi đã trim; mảng/kiểu lạ -> chuỗi rỗng. */
+    protected function postString(string $key): string
+    {
+        $value = Request::post($key, '');
+        return is_scalar($value) ? trim((string)$value) : '';
+    }
 }

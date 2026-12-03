@@ -46,21 +46,31 @@ final class Request
     /** Giá trị từ query string (GET), đã bỏ khoảng trắng thừa. */
     public static function get(string $key, $default = '')
     {
-        $v = $_GET[$key] ?? $default;
-        return is_string($v) ? trim($v) : $v;
+        return self::clean($_GET[$key] ?? $default, $default);
     }
 
     /** Giá trị từ form (POST), đã bỏ khoảng trắng thừa. */
     public static function post(string $key, $default = '')
     {
-        $v = $_POST[$key] ?? $default;
-        return is_string($v) ? trim($v) : $v;
+        return self::clean($_POST[$key] ?? $default, $default);
     }
 
     /** POST nếu có, nếu không thì GET. */
     public static function input(string $key, $default = '')
     {
         return array_key_exists($key, $_POST) ? self::post($key, $default) : self::get($key, $default);
+    }
+
+    /**
+     * Chuẩn hoá giá trị đầu vào: chuỗi được trim; nếu client gửi mảng (vd ?q[]=x) trong khi nơi gọi
+     * mong đợi giá trị vô hướng (default không phải mảng) thì dùng default — tránh TypeError/lỗi 500.
+     */
+    private static function clean($v, $default)
+    {
+        if (is_array($v) && !is_array($default)) {
+            return $default;
+        }
+        return is_string($v) ? trim($v) : $v;
     }
 
     public static function int(string $key, int $default = 0): int
