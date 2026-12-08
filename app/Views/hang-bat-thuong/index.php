@@ -16,6 +16,10 @@ $badgeLoai = [
     'Rách vỡ' => 'badge badge-warn',
     'Hư hỏng' => 'badge badge-danger',
     'Hết hạn' => 'badge badge-danger',
+    'Ẩm mốc' => 'badge badge-danger',
+    'Nhiễm bẩn' => 'badge badge-danger',
+    'Sai quy cách' => 'badge badge-warn',
+    'Côn trùng' => 'badge badge-danger',
 ];
 ?>
 
@@ -88,6 +92,11 @@ $badgeLoai = [
     box-sizing: border-box;
     cursor: pointer;
     transition: all .15s ease;
+}
+.filter-buttons button:not(.btn-icon) {
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
 }
 .filter-buttons .btn-ghost {
     background: #ffffff;
@@ -359,10 +368,10 @@ $badgeLoai = [
             </div>
 
             <div class="filter-buttons">
-                <button type="submit" class="btn btn-primary btn-icon" title="Tìm kiếm">
-                    <?= icon('search', 16) ?>
+                <button type="submit" class="btn btn-primary btn-filter-search" title="Tìm kiếm" aria-label="Tìm kiếm">
+                    <?= icon('search', 16) ?> Tìm kiếm
                 </button>
-                <a href="<?= e(route('hang-bat-thuong')) ?>" class="btn btn-ghost btn-icon" title="Đặt lại bộ lọc">
+                <a href="<?= e(route('hang-bat-thuong')) ?>" class="btn btn-filter-reset" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc">
                     <?= icon('repeat', 16) ?>
                 </a>
             </div>
@@ -386,10 +395,11 @@ $badgeLoai = [
             <table class="table" id="masterTable">
                 <thead>
                     <tr>
-                        <th style="width: 12%;">Mã bản ghi</th>
-                        <th style="width: 20%;">Hàng hóa</th>
-                        <th style="width: 13%;">Mã lô hàng</th>
-                        <th style="width: 16%;">Khu vực</th>
+                        <th class="w-stt" style="width: 5%;">STT</th>
+                        <th style="width: 10%;">Mã bản ghi</th>
+                        <th style="width: 19%;">Hàng hóa</th>
+                        <th style="width: 12%;">Mã lô hàng</th>
+                        <th style="width: 15%;">Khu vực</th>
                         <th style="width: 9%;">Loại</th>
                         <th style="width: 10%; text-align: right;">Số lượng</th>
                         <th style="width: 11%;">Trạng thái</th>
@@ -399,18 +409,31 @@ $badgeLoai = [
                 <tbody>
                 <?php if (empty($rows)): ?>
                     <tr>
-                        <td colspan="8" class="empty-row" style="text-align: center; color: var(--muted); padding: 36px 0;">
+                        <td colspan="9" class="empty-row" style="text-align: center; color: var(--muted); padding: 36px 0;">
                             <?= !empty($isWarehouseRole) ? 'Chưa có bản ghi hàng bất thường nào do bạn ghi nhận.' : 'Không tìm thấy bản ghi hàng bất thường nào phù hợp với điều kiện tìm kiếm.' ?>
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($rows as $r):
+                    <?php foreach ($rows as $loopIndex => $r):
                         $ma = $r['maHangBatThuong'];
                         $detailUrl = route('hang-bat-thuong/detail', ['ma' => $ma]);
                         $hsdFmt = !empty($r['ngayHetHan']) ? date('d/m/Y', strtotime($r['ngayHetHan'])) : '—';
-                        $isDangXuLy = ($r['trangThai'] !== 'Đã xử lý');
+                        $trangThaiPA = (string)($r['trangThaiPhuongAn'] ?? '');
+                        if ((string)$r['trangThai'] === 'Đã xử lý') {
+                            $actionLabel = 'Chi tiết';
+                        } elseif ($trangThaiPA === 'Chờ xử lý') {
+                            $actionLabel = $canXuLy ? 'Duyệt' : 'Chi tiết';
+                        } elseif ($trangThaiPA === 'Đang xử lý') {
+                            $actionLabel = $canExecute ? 'Thi hành' : ($canXuLy ? 'Xử lý' : 'Chi tiết');
+                        } elseif ($canPropose) {
+                            $actionLabel = 'Đề xuất';
+                        } else {
+                            $actionLabel = ($canXuLy || $canExecute) ? 'Xử lý' : 'Chi tiết';
+                        }
+                        $stt = (($page - 1) * $perPage) + $loopIndex + 1;
                     ?>
                         <tr onclick="window.location.href = '<?= e($detailUrl) ?>';">
+                            <td><?= $stt ?></td>
                             <td>
                                 <a href="<?= e($detailUrl) ?>" onclick="event.stopPropagation();" style="font-weight: 600; color: #2563eb; text-decoration: none;">
                                     <?= e($ma) ?>
@@ -439,16 +462,7 @@ $badgeLoai = [
                                 </span>
                             </td>
                             <td style="text-align: center;" onclick="event.stopPropagation();">
-                                <div class="actions-slot-wrap">
-                                    <a class="act" title="Xem chi tiết" href="<?= e($detailUrl) ?>">
-                                        <?= icon('eye', 16) ?>
-                                    </a>
-                                    <?php if ((!empty($canPropose) || $canXuLy || !empty($canExecute)) && $isDangXuLy): ?>
-                                        <a class="act" title="Xử lý / Đề xuất phương án" href="<?= e($detailUrl) ?>" style="color: #2563eb;">
-                                            <?= icon('check-square', 16) ?>
-                                        </a>
-                                    <?php endif; ?>
-                                </div>
+                                <a class="btn btn-sm" href="<?= e($detailUrl) ?>"><?= e($actionLabel) ?></a>
                             </td>
                         </tr>
                     <?php endforeach; ?>
@@ -534,9 +548,8 @@ $badgeLoai = [
                                value="<?= (int)config('expiry_warning_days', 30) ?>"
                                onkeydown="if(event.key==='Enter'){event.preventDefault();searchExpiredCandidates();}"
                                style="flex: 1; height: 38px; padding: 0 12px; font-size: 13.5px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box;">
-                        <button type="button" class="btn btn-ghost" onclick="searchExpiredCandidates()"
-                                style="height: 38px; padding: 0 16px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: #f8fafc; color: #0f172a; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; cursor: pointer;">
-                            <?= icon('search', 15) ?> Tìm kiếm
+                        <button type="button" class="btn btn-primary btn-filter-search" onclick="searchExpiredCandidates()" aria-label="Tìm kiếm">
+                            <?= icon('search', 16) ?> Tìm kiếm
                         </button>
                     </div>
                 </div>

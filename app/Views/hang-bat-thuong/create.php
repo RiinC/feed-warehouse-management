@@ -424,8 +424,8 @@ foreach ($stockLots as $sl) {
                     <input type="date" id="flt_hsdDen" onchange="renderLotTable()">
                 </div>
                 <div class="hbt-lf-actions hbt-lf-collapsible">
-                    <button type="button" class="btn btn-ghost" onclick="resetLotFilters()" title="Đặt lại bộ lọc lô hàng" style="height: 34px; width: 34px; padding: 0; border: 1px solid #d0d5dd; border-radius: 6px; background: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;">
-                        <?= icon('repeat', 15) ?>
+                    <button type="button" class="btn btn-filter-reset" onclick="resetLotFilters()" title="Làm mới bộ lọc lô hàng" aria-label="Làm mới bộ lọc lô hàng">
+                        <?= icon('repeat', 16) ?>
                     </button>
                 </div>
 

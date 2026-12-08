@@ -3,6 +3,7 @@ namespace App\Controllers;
 
 use App\Models\DanhMuc;
 use App\Models\HangHoa;
+use App\Models\NhanVien;
 use App\Models\PhamViKho;
 use App\Models\ThongBao;
 use App\Models\TiepNhan;
@@ -14,12 +15,45 @@ use Core\Request;
  *
  *   GET  tiep-nhan                       danh sách chứng từ chờ tiếp nhận + tìm theo số chứng từ
  *   GET  tiep-nhan?chung_tu=PG...        màn hình tiếp nhận một chứng từ (ngay trong trang chính)
- *   POST tiep-nhan/xac-nhan              kiểm tra dữ liệu → màn hình xác nhận
- *   POST tiep-nhan/luu                   ghi nhận tiếp nhận (phiếu tiếp nhận + lô hàng + cập nhật chứng từ)
+ *   POST tiep-nhan/luu                   kiểm tra dữ liệu và ghi nhận sau popup xác nhận
  * Quyền: xem danh sách 'tiep-nhan/view'; tiếp nhận 'tiep-nhan/create'.
  */
 class TiepNhanController extends Controller
 {
+    /** GET/POST tiep-nhan/tao-yeu-cau — Trung tâm phân phối lập yêu cầu nhập từ xưởng. */
+    public function createRequest(): void
+    {
+        $staffId = Auth::staffId();
+        try {
+            $opts = TiepNhan::distributionRequestOptions((string)$staffId);
+        } catch (\Throwable $ex) {
+            $this->flash('error', 'Chỉ nhân viên kho thuộc Trung tâm phân phối mới được tạo yêu cầu nhập.');
+            $this->redirect('tiep-nhan');
+            return;
+        }
+        $this->render('tiep-nhan/request', ['xuongOptions'=>$opts['xuong'], 'hangOptions'=>$opts['hang']], [
+            'title'=>'Tạo yêu cầu nhập từ xưởng', 'module'=>'tiep-nhan',
+            'breadcrumb'=>[['Tiếp nhận hàng vào kho','tiep-nhan'],['Tạo yêu cầu',null]],
+        ]);
+    }
+
+    public function storeRequest(): void
+    {
+        $staffId = Auth::staffId();
+        $xuong = $this->postString('maXuong');
+        $lyDo = trim($this->postString('lyDoNhap'));
+        $lines = $_POST['lines'] ?? [];
+        try {
+            if (!is_array($lines)) throw new \RuntimeException('Danh sách mặt hàng không hợp lệ.');
+            $id = TiepNhan::createDistributionRequest((string)$staffId, $xuong, $lines, $lyDo);
+            $this->flash('success', 'Đã tạo yêu cầu ' . $id . '. Nhân viên kho tiếp nhận sẽ chọn khu vực và hệ thống tự gắn kho của người xác nhận.');
+            $this->redirect('tiep-nhan');
+        } catch (\Throwable $ex) {
+            $this->flash('error', $ex instanceof \RuntimeException ? $ex->getMessage() : 'Không thể tạo yêu cầu nhập. Vui lòng thử lại.');
+            $this->redirect('tiep-nhan/tao-yeu-cau');
+        }
+    }
+
     /** GET tiep-nhan · quyền tiep-nhan/view */
     public function index(): void
     {
@@ -36,15 +70,19 @@ class TiepNhanController extends Controller
         $this->showForm($ct, $this->defaults($ct), []);
     }
 
-    /** POST tiep-nhan/xac-nhan · quyền tiep-nhan/create */
-    public function confirm(): void
+    public function detail(): void
     {
-        [$ct, $values, $chon, $errors] = $this->prepare();
-        if ($errors) {
-            $this->showForm($ct, $values, $errors);
+        $so = (string)Request::get('chung_tu');
+        $rows = TiepNhan::receiptDetails($so, $this->kho(), Auth::role() === ROLE_WAREHOUSE);
+        if (!$rows) {
+            $this->flash('warning', 'Chưa có phiếu tiếp nhận chi tiết cho chứng từ này.');
+            $this->redirect('tiep-nhan');
             return;
         }
-        $this->showConfirm($ct, $values, $chon, null);
+        $this->render('tiep-nhan/detail', ['rows' => $rows, 'head' => $rows[0]], [
+            'title' => 'Chi tiết phiếu tiếp nhận', 'module' => 'tiep-nhan',
+            'breadcrumb' => [['Tiếp nhận hàng vào kho', 'tiep-nhan'], ['Chi tiết phiếu', null]],
+        ]);
     }
 
     /** POST tiep-nhan/luu · quyền tiep-nhan/create */
@@ -56,20 +94,22 @@ class TiepNhanController extends Controller
             return;
         }
         try {
-            $r = TiepNhan::receive($ct['soChungTu'], $values['vi_tri'], Auth::staffId(), $values['ghi_chu'], $chon, $this->kho());
+            // Nhân viên kho bất kỳ đều có thể nhận yêu cầu từ xưởng; vị trí vẫn phải thuộc kho đích ghi trên phiếu.
+            $maKhoNhan = $ct['loai'] === TiepNhan::XUONG ? $this->kho() : (string)$ct['maKhoNhan'];
+            $r = TiepNhan::receive($ct['soChungTu'], $values['vi_tri'], Auth::staffId(), $values['ghi_chu'], $chon, $maKhoNhan);
         } catch (\RuntimeException $ex) {
             // Lỗi nghiệp vụ (chứng từ đã được xử lý, vị trí không còn hợp lệ...): quay lại màn hình nhập
             $this->showForm($ct, $values, ['_form' => $ex->getMessage()]);
             return;
         } catch (\Throwable $ex) {
-            // Lỗi hệ thống: cho phép Thử lại hoặc Hủy (UC06 ngoại lệ 10.1)
-            $this->showConfirm($ct, $values, $chon, 'Tiếp nhận hàng thất bại. Vui lòng thử lại.');
+            // Lỗi hệ thống: giữ lại dữ liệu để người dùng gửi lại sau khi kiểm tra.
+            $this->showForm($ct, $values, ['_form' => 'Tiếp nhận hàng thất bại. Vui lòng thử lại.']);
             return;
         }
 
         try {
-            ThongBao::notifyRole(ROLE_INVENTORY, 'Có lô hàng cần kiểm tra chất lượng',
-                'Phiếu tiếp nhận ' . $r['maPhieuTiepNhan'] . ' có ' . count($r['lo']) . ' lô hàng chờ kiểm tra.', 'chat-luong', 'warning', Auth::staffId());
+            ThongBao::notifyUsers(NhanVien::activeQcIdsByKho($maKhoNhan, Auth::staffId()), 'Có lô hàng cần kiểm tra chất lượng',
+                'Phiếu tiếp nhận ' . $r['maPhieuTiepNhan'] . ' có ' . count($r['lo']) . ' lô hàng chờ kiểm tra tại kho ' . $maKhoNhan . '.', 'chat-luong', 'warning');
         } catch (\Throwable $ex) {
             // Thông báo chỉ là phần phụ, không làm hỏng việc tiếp nhận đã ghi nhận
         }
@@ -111,16 +151,26 @@ class TiepNhanController extends Controller
     private function showList(): void
     {
         $q = (string)Request::get('q');
+        $loai = (string)Request::get('loai');
+        $maKhoLoc = (string)Request::get('maKho');
         $page = max(1, (int)Request::get('page', 1));
         $perPage = (int)config('per_page', 10);
         $rows = [];
         $error = null;
         $invalid = null;
+        $scopeKho = $this->kho();
+        $warehouseStaffCanReceiveFactoryRequests = Auth::role() === ROLE_WAREHOUSE && $scopeKho !== null && $scopeKho !== '';
+        $khoMap = DanhMuc::kho();
+        if ($scopeKho !== null && !$warehouseStaffCanReceiveFactoryRequests) $khoMap = array_intersect_key($khoMap, [$scopeKho => true]);
         if (!preg_match('/^[A-Za-z0-9\s._\-]{0,40}$/', $q)) {
             $invalid = 'Số chứng từ không hợp lệ. Vui lòng nhập lại.';
+        } elseif (!in_array($loai, ['', TiepNhan::NCC, TiepNhan::XUONG], true)) {
+            $invalid = 'Loại chứng từ không hợp lệ.';
+        } elseif ($maKhoLoc !== '' && !isset($khoMap[$maKhoLoc])) {
+            $invalid = 'Kho nhận không nằm trong phạm vi được xem.';
         } else {
             try {
-                $rows = TiepNhan::pending($q, $this->kho());
+                $rows = TiepNhan::pending($q, $scopeKho, $loai, $maKhoLoc, $warehouseStaffCanReceiveFactoryRequests);
             } catch (\Throwable $ex) {
                 $error = 'Không thể tải danh sách chứng từ chờ tiếp nhận.';
             }
@@ -129,19 +179,21 @@ class TiepNhanController extends Controller
         $page = min($page, max(1, (int)ceil($total / $perPage)));
 
         // D-22: danh mục kho được phép chỉ định (Quản trị viên: tất cả; Quản lý kho: kho mình)
-        $scopeKho = $this->kho();
-        $khoMap = DanhMuc::kho();   // [maKho => tenKho]
-        if ($scopeKho !== null) {
-            $khoMap = array_intersect_key($khoMap, [$scopeKho => true]);
-        }
         $khoOptions = [];
         foreach ($khoMap as $ma => $ten) {
             $khoOptions[] = ['maKho' => (string)$ma, 'tenKho' => (string)$ten];
+        }
+        $canCreateRequest = false;
+        if (Auth::role() === ROLE_WAREHOUSE) {
+            try { TiepNhan::distributionRequestOptions((string)Auth::staffId()); $canCreateRequest = true; }
+            catch (\Throwable $ex) { $canCreateRequest = false; }
         }
 
         $this->render('tiep-nhan/index', [
             'step'    => 'list',
             'q'       => $q,
+            'loai'    => $loai,
+            'maKhoLoc' => $maKhoLoc,
             'rows'    => array_slice($rows, ($page - 1) * $perPage, $perPage),
             'total'   => $total,
             'page'    => $page,
@@ -151,9 +203,10 @@ class TiepNhanController extends Controller
             'canReceive' => can('tiep-nhan', 'create'),
             'canAssign'  => can('tiep-nhan', 'assign'),
             'khoOptions' => $khoOptions,
+            'canCreateRequest' => $canCreateRequest,
         ], [
             'title'      => 'Tiếp nhận hàng vào kho',
-            'subtitle'   => 'Chứng từ giao hàng đang chờ tiếp nhận (phiếu giao nhà cung cấp, yêu cầu nhập thành phẩm từ xưởng)' . $this->khoNote(),
+            'subtitle'   => 'Phiếu nhà cung cấp vào kho được giao; yêu cầu từ xưởng sẽ tự gắn vào kho của nhân viên xác nhận.',
             'module'     => 'tiep-nhan',
             'breadcrumb' => [['Tiếp nhận hàng vào kho', null]],
         ]);
@@ -161,33 +214,31 @@ class TiepNhanController extends Controller
 
     private function showForm(array $ct, array $values, array $errors): void
     {
-        $this->renderStep('form', $ct, $values, $errors, [], null);
+        $this->renderStep('form', $ct, $values, $errors);
     }
 
-    private function showConfirm(array $ct, array $values, array $chon, ?string $failure): void
+    private function renderStep(string $step, array $ct, array $values, array $errors): void
     {
-        $this->renderStep('confirm', $ct, $values, [], $chon, $failure);
-    }
-
-    private function renderStep(string $step, array $ct, array $values, array $errors, array $chon, ?string $failure): void
-    {
-        $viTri = TiepNhan::viTriTam($this->kho());
+        $khoNhan = $ct['loai'] === TiepNhan::XUONG
+            ? $this->kho()
+            : (string)($ct['maKhoNhan'] ?? '');
+        $viTri = TiepNhan::viTriTam($khoNhan);
         $this->render('tiep-nhan/index', [
             'step'      => $step,
             'ct'        => $ct,
             'values'    => $values,
             'errors'    => $errors,
-            'chon'      => $chon,
-            'failure'   => $failure,
             'viTriOptions' => $viTri,
             'viTriNhan' => $viTri[$values['vi_tri']] ?? $values['vi_tri'],
             'nguoiNhan' => (string)(Auth::user()['hoTen'] ?? ''),
             'loaiLabel' => $ct['loai'] === TiepNhan::NCC ? 'Phiếu giao hàng nhà cung cấp' : 'Phiếu yêu cầu nhập thành phẩm',
         ], [
             'title'      => 'Tiếp nhận hàng vào kho',
-            'subtitle'   => 'Chứng từ ' . $ct['soChungTu'] . $this->khoNote(),
+            'subtitle'   => 'Chứng từ ' . $ct['soChungTu'] . ($ct['loai'] === TiepNhan::XUONG
+                ? ' — kho nhận sẽ tự lấy theo nhân viên xác nhận'
+                : (!empty($ct['tenKhoNhan']) ? ' — tiếp nhận vào ' . $ct['tenKhoNhan'] : $this->khoNote())),
             'module'     => 'tiep-nhan',
-            'breadcrumb' => [['Tiếp nhận hàng vào kho', 'tiep-nhan'], [$step === 'confirm' ? 'Xác nhận tiếp nhận' : 'Tiếp nhận chứng từ ' . $ct['soChungTu'], null]],
+            'breadcrumb' => [['Tiếp nhận hàng vào kho', 'tiep-nhan'], ['Tiếp nhận chứng từ ' . $ct['soChungTu'], null]],
         ]);
     }
 
@@ -218,6 +269,14 @@ class TiepNhanController extends Controller
         if (!$ct || !$ct['conHieuLuc'] || !$ct['dong']) {
             $this->flash('error', $fail);
             $this->redirect('tiep-nhan');
+            return [];
+        }
+        // Chỉ yêu cầu từ xưởng được chia sẻ cho toàn bộ nhân viên kho; phiếu NCC vẫn thuộc kho được giao.
+        if (Auth::role() === ROLE_WAREHOUSE && $ct['loai'] === TiepNhan::NCC
+            && (string)$ct['maKhoNhan'] !== (string)$this->kho()) {
+            $this->flash('error', 'Phiếu giao nhà cung cấp không thuộc kho bạn phụ trách.');
+            $this->redirect('tiep-nhan');
+            return [];
         }
         return $ct;
     }
@@ -270,6 +329,9 @@ class TiepNhanController extends Controller
             ];
             $values['lines'][$id] = $row;
             if ($row['chon'] === '') {
+                if ($ct['loai'] === TiepNhan::XUONG) {
+                    $errors['line'][$id] = 'Yêu cầu từ xưởng được ghi nhận một lần; cần tiếp nhận đủ các dòng trong phiếu.';
+                }
                 continue;
             }
             $sl = str_replace(',', '.', $row['sl']);
@@ -279,6 +341,8 @@ class TiepNhanController extends Controller
                 $errors['line'][$id] = 'Số lượng thực nhận phải là số lớn hơn 0.';
             } elseif ((float)$sl > $line['conLai'] + 0.0005) {
                 $errors['line'][$id] = 'Số lượng thực nhận không được vượt quá ' . $this->num($line['conLai']) . ' ' . $line['donViTinh'] . ' còn phải nhận.';
+            } elseif ($ct['loai'] === TiepNhan::XUONG && abs((float)$sl - (float)$line['conLai']) > 0.0005) {
+                $errors['line'][$id] = 'Yêu cầu từ xưởng không theo dõi số lượng nhận từng phần; nhập đủ ' . $this->num((float)$line['conLai']) . ' ' . $line['donViTinh'] . '.';
             } elseif (($row['nsx'] !== '' && !$this->isDate($row['nsx'])) || ($row['hsd'] !== '' && !$this->isDate($row['hsd']))) {
                 $errors['line'][$id] = 'Ngày sản xuất / hạn sử dụng không hợp lệ.';
             } else {

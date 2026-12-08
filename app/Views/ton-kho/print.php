@@ -10,6 +10,7 @@ $sucChua  = (float)($item['sucChuaToiDa'] ?? 0);
 $conLai   = isset($item['soNgayConLai']) ? (int)$item['soNgayConLai'] : null;
 $dvt      = (string)($item['donViTinhChuan'] ?? 'kg');
 $mucHsd   = (string)($item['mucHanSuDung'] ?? '');
+$mucHsdLabel = $mucHsd === 'Đã hết hạn' ? 'Hết hạn' : 'Còn hạn';
 $ngayInTs = time();
 
 $conLaiText = '—';
@@ -81,7 +82,7 @@ $tenViTri  = (string)($item['tenViTri'] ?? '');
         <div class="pv-sub">
             Lập ngày <?= date('d', $ngayInTs) ?> tháng <?= date('m', $ngayInTs) ?> năm <?= date('Y', $ngayInTs) ?>
             <?php if ($mucHsd !== ''): ?>
-                &nbsp;&nbsp;|&nbsp;&nbsp;<b>Mức hạn sử dụng:</b> <?= e($mucHsd) ?>
+                &nbsp;&nbsp;|&nbsp;&nbsp;<b>Trạng thái hạn sử dụng:</b> <?= e($mucHsdLabel) ?>
             <?php endif; ?>
         </div>
 

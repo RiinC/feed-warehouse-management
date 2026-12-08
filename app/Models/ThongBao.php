@@ -71,6 +71,16 @@ class ThongBao extends Model
         return count($ids);
     }
 
+    /** Gửi cùng một thông báo tới danh sách nhân viên đã được lọc theo phạm vi nghiệp vụ. */
+    public static function notifyUsers(array $ids, string $title, string $message = '', ?string $link = null, string $type = 'info'): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids), static fn($id) => $id !== '')));
+        foreach ($ids as $id) {
+            self::notifyUser($id, $title, $message, $link, $type);
+        }
+        return count($ids);
+    }
+
     /* ------------------------------ Đọc (của một nhân viên) ------------------------------ */
 
     /** Số thông báo chưa đọc. Trả về 0 nếu bảng ThongBao chưa được tạo (không làm hỏng trang). */

@@ -292,7 +292,6 @@ textarea.cukcuk-input-control {
     <input type="hidden" name="form_token" value="<?= e($formToken) ?>">
     <input type="hidden" name="maKho" id="form_maKho" value="<?= e($selectedKho) ?>">
     <input type="hidden" name="loaiKiemKe" id="form_loaiKiemKe" value="<?= e($selectedLoai) ?>">
-    <input type="hidden" name="maNhanVienTruongDoan" id="form_maNhanVienTruongDoan" value="<?= e($creatorId) ?>">
     <input type="hidden" name="thoiDiemKetThucDuKien" id="form_thoiDiemKetThuc" value="<?= e($selectedNgay) ?>">
 
     <!-- 1. THÔNG TIN CHUNG & CHỨNG TỪ CHIA 2 BẢNG GỌN ĐỒNG BỘ (1:1) -->
@@ -302,7 +301,7 @@ textarea.cukcuk-input-control {
     <select id="create_maKhuVuc" name="maKhuVuc" class="cukcuk-input-control" onchange="onScopeFilterChange()">
         <option value="">Toàn bộ khu vực</option>
         <?php foreach ($areas as $maKV => $tenKV): ?>
-            <option value="<?= e($maKV) ?>"><?= e($tenKV) ?></option>
+        <option value="<?= e($maKV) ?>" <?= $maKV === ($selectedArea ?? '') ? 'selected' : '' ?>><?= e($tenKV) ?></option>
         <?php endforeach; ?>
     </select>
     <?php
@@ -313,7 +312,7 @@ textarea.cukcuk-input-control {
     <select id="create_maViTri" name="maViTri" class="cukcuk-input-control" onchange="onScopeFilterChange()">
         <option value="">Tất cả vị trí</option>
         <?php foreach ($locations as $loc): ?>
-            <option value="<?= e($loc['maViTri']) ?>" data-kv="<?= e($loc['maKhuVuc']) ?>">
+            <option value="<?= e($loc['maViTri']) ?>" data-kv="<?= e($loc['maKhuVuc']) ?>" <?= $loc['maViTri'] === ($selectedLocation ?? '') ? 'selected' : '' ?>>
                 <?= e($loc['tenViTri']) ?>
             </option>
         <?php endforeach; ?>
@@ -323,7 +322,7 @@ textarea.cukcuk-input-control {
 
     ob_start();
     ?>
-    <select id="create_maNhanVienGiaoViec" name="maNhanVienGiaoViec" class="cukcuk-input-control">
+    <select id="create_maNhanVienGiaoViec" name="maNhanVienGiaoViec" class="cukcuk-input-control" required>
         <option value="">Chọn nhân viên giao việc</option>
         <?php foreach ($staffList as $sId => $sName): ?>
             <option value="<?= e($sId) ?>"><?= e($sName) ?></option>
@@ -627,6 +626,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 kv: opt.getAttribute('data-kv') || ''
             });
         }
+        onScopeFilterChange();
     }
 });
 
@@ -725,13 +725,23 @@ function openConfirmModal() {
         return;
     }
 
+    var staffSel = document.getElementById('create_maNhanVienGiaoViec');
+    if (!staffSel || !staffSel.value) {
+        fwModal.alert({
+            title: 'Chưa chọn nhân viên',
+            message: 'Vui lòng chọn nhân viên kiểm kê trước khi lập biên bản.',
+            tone: 'warn',
+            onConfirm: function () { if (staffSel) staffSel.focus(); }
+        });
+        return;
+    }
+
     var kvSel = document.getElementById('create_maKhuVuc');
     var kvText = (kvSel && kvSel.selectedIndex >= 0 && kvSel.value) ? kvSel.options[kvSel.selectedIndex].text : 'Toàn bộ khu vực';
     var elKv = document.getElementById('confirmKhuVucName');
     if (elKv) elKv.textContent = kvText;
 
-    var staffSel = document.getElementById('create_maNhanVienGiaoViec');
-    var staffText = (staffSel && staffSel.selectedIndex > 0) ? staffSel.options[staffSel.selectedIndex].text : '<?= e($creatorName) ?>';
+    var staffText = staffSel.options[staffSel.selectedIndex].text;
     var elStaff = document.getElementById('confirmStaffName');
     if (elStaff) elStaff.textContent = staffText;
 

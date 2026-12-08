@@ -42,7 +42,7 @@ return [
         ['label' => 'Kiểm tra chất lượng', 'icon' => 'clipboard', 'route' => 'chat-luong'],
         ['label' => 'Quản lý kho', 'icon' => 'archive', 'items' => [
             ['Vị trí lưu trữ', 'vi-tri-luu-tru'],
-            ['Gán lô hàng vào vị trí', 'gan-lo-hang'],
+            ['Phân bổ vị trí nhập kho', 'gan-lo-hang'],
             ['Điều chuyển nội bộ', 'dieu-chuyen'],
             ['Tồn kho', 'ton-kho'],
         ]],
@@ -60,8 +60,11 @@ return [
         $home,
         ['label' => 'Quản lý kho', 'icon' => 'archive', 'items' => [
             ['Vị trí lưu trữ', 'vi-tri-luu-tru'],
-            ['Gán lô hàng vào vị trí', 'gan-lo-hang'],
             ['Điều chuyển nội bộ', 'dieu-chuyen'],
+        ]],
+        ['label' => 'Nhập hàng vào kho', 'icon' => 'inbox', 'items' => [
+            ['Tiếp nhận hàng vào kho', 'tiep-nhan'],
+            ['Nhập kho', 'chat-luong/confirm-result'],
         ]],
         ['label' => 'Quản lý xuất kho', 'icon' => 'upload', 'route' => 'xuat-kho/yeu-cau'],
         ['label' => 'Quản lý kiểm kê', 'icon' => 'list', 'items' => [
@@ -83,8 +86,7 @@ return [
         $home,
         ['label' => 'Nhập hàng vào kho', 'icon' => 'inbox', 'items' => [
             ['Tiếp nhận hàng vào kho', 'tiep-nhan'],
-            ['Phân bổ lô vào vị trí', 'gan-lo-hang'],   // bước 2 (trước khi nhập kho chính thức)
-            ['Nhập kho', 'nhap-kho'],                   // bước 3
+            ['Nhập kho', 'nhap-kho'],
         ]],
         ['label' => 'Điều chuyển nội bộ', 'icon' => 'repeat', 'route' => 'dieu-chuyen'],
         ['label' => 'Quản lý xuất kho', 'icon' => 'upload', 'route' => 'xuat-kho/yeu-cau'],
@@ -107,11 +109,7 @@ return [
         ['label' => 'Kiểm tra chất lượng', 'icon' => 'clipboard', 'route' => 'chat-luong'],
         // Vai trò này không có quyền xem 'nhap-kho' (chỉ 'create' và 'history'): trang chính của họ là lịch sử nhập kho.
         ['label' => 'Nhập kho', 'icon' => 'archive', 'route' => 'nhap-kho/history'],
-        ['label' => 'Quản lý kiểm kê', 'icon' => 'list', 'items' => [
-            ['Kiểm kê kho', 'kiem-ke'],
-            ['Xử lý hàng bất thường', 'hang-bat-thuong'],
-        ]],
-        ['label' => 'Tra cứu tồn kho', 'icon' => 'search', 'route' => 'ton-kho'],
+        ['label' => 'Xử lý hàng bất thường', 'icon' => 'list', 'route' => 'hang-bat-thuong'],
         $profile,
         $notice,
     ],
@@ -121,6 +119,7 @@ return [
         $home,
         ['label' => 'Xử lý hàng bất thường', 'icon' => 'list', 'route' => 'hang-bat-thuong'],
         ['label' => 'Kiểm kê', 'icon' => 'list', 'route' => 'kiem-ke'],
+        ['label' => 'Tra cứu tồn kho', 'icon' => 'search', 'route' => 'ton-kho'],
         ['label' => 'Báo cáo', 'icon' => 'chart', 'route' => 'bao-cao'],
         $profile,
         $notice,

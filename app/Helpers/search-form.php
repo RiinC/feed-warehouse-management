@@ -43,8 +43,8 @@ function render_search_form(array $fields, array $values = [], string $action = 
         }
         echo '</div>';
     }
-    echo '<div class="field filter-actions"><button class="btn btn-primary" type="submit">' . icon('search', 16) . ' Tìm kiếm</button>';
-    echo '<a class="btn btn-ghost" href="' . e($actionUrl) . '">Đặt lại</a></div>';
+    echo '<div class="field filter-actions"><button class="btn btn-primary btn-filter-search" type="submit">' . icon('search', 16) . ' Tìm kiếm</button>';
+    echo '<a class="btn btn-filter-reset" href="' . e($actionUrl) . '" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc">' . icon('repeat', 16) . '</a></div>';
     echo '</div></form>';
 }
 

@@ -24,6 +24,14 @@
         ?>
     </div>
 <?php else: ?>
+    <?php if (!empty($fefoStaged)): ?>
+        <?php partial('components/inbound-allocation-steps', [
+            'current' => 3,
+            'stepLabels' => ['Chọn lô theo FIFO', 'Chuyển đến vị trí xuất', 'Lập phiếu xuất'],
+            'title' => 'Quy trình xuất hàng theo FIFO',
+            'description' => 'Phương án FIFO và điều chuyển vị trí đã hoàn tất. Kiểm tra phiếu bên dưới rồi xác nhận lập phiếu xuất.',
+        ]); ?>
+    <?php endif; ?>
     <?php if ($error !== ''): ?>
         <?php render_alert('error', $error); ?>
     <?php endif; ?>
@@ -99,7 +107,12 @@
                                     <td><?= e($row['tenViTri'] ?? '') ?></td>
                                     <td class="num"><?= e(xuat_kho_number($row['availableKg'])) ?></td>
                                     <td class="num">
-                                        <input type="number" step="0.001" min="0" max="<?= e((string)$row['availableUnit']) ?>" name="alloc[<?= e($detailId) ?>][<?= e($key) ?>]" value="<?= e((string)round((float)$value, 3)) ?>">
+                                        <?php if (!empty($fefoStaged)): ?>
+                                            <?= e(xuat_kho_number((float)$value)) ?>
+                                            <input type="hidden" name="alloc[<?= e($detailId) ?>][<?= e($key) ?>]" value="<?= e((string)round((float)$value, 3)) ?>">
+                                        <?php else: ?>
+                                            <input type="number" step="0.001" min="0" max="<?= e((string)$row['availableUnit']) ?>" name="alloc[<?= e($detailId) ?>][<?= e($key) ?>]" value="<?= e((string)round((float)$value, 3)) ?>">
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <?php if ($row['isSuggested']): ?>
@@ -117,13 +130,17 @@
             <?php endforeach; ?>
 
             <div class="card">
-                <div class="field">
-                    <label for="ghiChu">Ghi chú phiếu xuất</label>
-                    <textarea id="ghiChu" name="ghiChu" rows="2" maxlength="255"><?= e($oldNote) ?></textarea>
-                </div>
+                <?php if (!empty($fefoStaged)): ?>
+                    <input type="hidden" name="ghiChu" value="<?= e($oldNote) ?>">
+                <?php else: ?>
+                    <div class="field">
+                        <label for="ghiChu">Ghi chú phiếu xuất</label>
+                        <textarea id="ghiChu" name="ghiChu" rows="2" maxlength="255"><?= e($oldNote) ?></textarea>
+                    </div>
+                <?php endif; ?>
                 <div class="page-actions">
                     <button type="submit" class="btn btn-primary"<?= !$canIssue ? ' disabled' : '' ?>
-                            data-confirm="Xác nhận lập phiếu xuất và trừ tồn kho?">Lập phiếu xuất kho</button>
+                            data-confirm="Xác nhận lập phiếu xuất và gửi Ban giám đốc phê duyệt?">Xác nhận lập phiếu xuất</button>
                     <a class="btn btn-ghost" href="<?= e(route('xuat-kho/yeu-cau')) ?>">Hủy</a>
                 </div>
             </div>

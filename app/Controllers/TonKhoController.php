@@ -82,12 +82,33 @@ class TonKhoController extends Controller
             'conHang'     => (string)Request::get('conHang'),
             'sort'        => (string)Request::get('sort'),
             'dir'         => (string)Request::get('dir'),
+            'changed'     => (string)Request::get('changed'),
         ];
 
         // Mặc định mỗi lần mở trang: HSD gần nhất lên đầu (lô sắp hết hạn xử lý trước).
         if ($f['sort'] === '') {
-            $f['sort'] = 'hsd';
-            $f['dir']  = 'asc';
+            $f['sort'] = $f['changed'] === '1' ? 'capnhat' : 'hsd';
+            $f['dir']  = $f['changed'] === '1' ? 'desc' : 'asc';
+        }
+
+        $recentChangeCount = 0;
+        $recentChangeMarker = '';
+        $showRecentChange = false;
+        if ($mode === 'lot') {
+            $recentChangeCount = TonKho::recentChangeCount($f);
+            $recentChangeMarker = TonKho::recentChangeMarker($f);
+            $seenKey = 'recent_stock_change_seen:' . Auth::staffId() . ':' . ($scope ?? 'all');
+            $ackMarker = trim((string)Request::get('ackChanged'));
+            if ($ackMarker !== '' && $recentChangeMarker !== '' && strcmp($ackMarker, $recentChangeMarker) <= 0) {
+                $previousSeen = (string)($_SESSION[$seenKey] ?? '');
+                if (strcmp($ackMarker, $previousSeen) > 0) {
+                    $_SESSION[$seenKey] = $ackMarker;
+                }
+            }
+            $seenMarker = (string)($_SESSION[$seenKey] ?? '');
+            $showRecentChange = $recentChangeCount > 0
+                && $recentChangeMarker !== ''
+                && strcmp($recentChangeMarker, $seenMarker) > 0;
         }
 
         $page = max(1, Request::int('page', 1));
@@ -109,6 +130,9 @@ class TonKhoController extends Controller
             'scope'         => $scope,
             'rows'          => $rows,
             'total'         => $total,
+            'recentChangeCount' => $recentChangeCount,
+            'recentChangeMarker' => $recentChangeMarker,
+            'showRecentChange' => $showRecentChange,
             'page'          => $page,
             'perPage'       => self::PER_PAGE,
             'kho'           => DanhMuc::kho(),

@@ -5,6 +5,17 @@ use Core\Model;
 
 class LoHang extends Model
 {
+    /** Kho nhận gắn với phiếu tiếp nhận của lô. */
+    public static function maKhoTiepNhan(string $maLoHang): ?string
+    {
+        $row = static::one('SELECT kv.maKho FROM LoHang lh
+            INNER JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+            INNER JOIN ViTriLuuTru vt ON vt.maViTri = ptn.maViTriTam
+            INNER JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+            WHERE lh.maLoHang = ? LIMIT 1', [$maLoHang]);
+        return isset($row['maKho']) ? (string)$row['maKho'] : null;
+    }
+
     // =================================================
     // UC07 - TRA CỨU LÔ HÀNG CẦN KIỂM TRA
     // =================================================
@@ -146,12 +157,8 @@ class LoHang extends Model
     {
         return "EXISTS (
             SELECT 1 FROM NhanVien nvql
-            LEFT JOIN Kho k ON nvql.maKho = k.maKho
             WHERE nvql.maNhanVien = ? AND nvql.trangThai = 'Đang làm việc'
-                AND (nvql.vaiTro = 'Quản trị viên' OR (
-                    nvql.vaiTro = 'Quản lý kho'
-                    AND (k.loaiKho = hh.loaiHangHoa OR k.loaiKho = 'Tổng hợp')
-                ))
+                AND nvql.vaiTro IN ('Quản trị viên', 'Quản lý kho')
         )";
     }
 
@@ -168,6 +175,11 @@ class LoHang extends Model
                 ptn.ghiChu,
                 (SELECT COUNT(*) FROM BienBanKiemDinhChatLuong bb
                     WHERE bb.maLoHang = lh.maLoHang AND bb.trangThai = 'Chờ duyệt') AS soBienBanChoDuyet
+                ,(SELECT COUNT(*) FROM KetQuaKiemTra kq
+                    JOIN BienBanKiemDinhChatLuong bb ON bb.maBienBan = kq.maBienBan
+                    WHERE bb.maLoHang = lh.maLoHang AND bb.trangThai = 'Chờ duyệt') AS soTieuChiDaKiemTra
+                ,(SELECT COUNT(*) FROM TieuChiKiemTra tc
+                    WHERE tc.loaiHangHoa = hh.loaiHangHoa OR tc.loaiHangHoa = 'Chung') AS soTieuChiCanKiemTra
             FROM LoHang lh
             INNER JOIN HangHoa hh ON lh.maHangHoa = hh.maHangHoa
             LEFT JOIN PhieuTiepNhan ptn ON lh.maPhieuTiepNhan = ptn.maPhieuTiepNhan
@@ -220,6 +232,42 @@ class LoHang extends Model
         [$sql, $params] = static::boLocUC09($maNhanVienDuyet, $maLoHang, $tuNgay, $denNgay);
         $rows = static::all("SELECT COUNT(*) AS tongSo FROM ($sql) AS danhSach", $params);
         return (int)($rows[0]['tongSo'] ?? 0);
+    }
+
+    /** Lô đã có kết luận QC được duyệt trong kho của quản lý, để theo dõi sau khi rời hàng chờ xác nhận. */
+    public static function traCuuLoHangDaXuLyUC09(string $maNhanVienDuyet, string $maLoHang = '',
+        string $tuNgay = '', string $denNgay = ''): array
+    {
+        if ($maNhanVienDuyet === '') return [];
+        $sql = "SELECT lh.maLoHang, hh.tenHangHoa, lh.trangThaiQC,
+                    COALESCE(ptn.ngayTiepNhan, lh.ngayTao) AS thoiGianTiepNhan,
+                    bb.ngayXacNhan,
+                    CASE
+                        WHEN lh.trangThaiQC NOT IN ('Đã đạt chuẩn', 'Đạt') THEN 'QC không đạt'
+                        WHEN EXISTS (SELECT 1 FROM ChiTietPhieuNhapKho ct JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho
+                            WHERE ct.maLoHang = lh.maLoHang AND pn.trangThai = 'Đã nhập kho') THEN 'Đã nhập kho'
+                        WHEN COALESCE(lk.daPhanBo, 0) >= lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) - 0.0005
+                            THEN 'Chờ nhân viên xác nhận nhập kho'
+                        WHEN COALESCE(lk.daPhanBo, 0) > 0 THEN 'Đã phân bổ một phần'
+                        ELSE 'Chờ phân bổ vị trí'
+                    END AS tinhTrangXuLy
+                FROM LoHang lh
+                JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
+                JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+                JOIN ViTriLuuTru vt ON vt.maViTri = ptn.maViTriTam
+                JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+                JOIN NhanVien nv ON nv.maNhanVien = ? AND nv.trangThai = 'Đang làm việc'
+                LEFT JOIN (SELECT maLoHang, MAX(ngayXacNhan) AS ngayXacNhan FROM BienBanKiemDinhChatLuong
+                    WHERE trangThai = 'Đã duyệt' GROUP BY maLoHang) bb ON bb.maLoHang = lh.maLoHang
+                LEFT JOIN (SELECT maLoHang, SUM(soLuongPhanBo) AS daPhanBo FROM LuuKho WHERE maPhieuNhapKho IS NULL GROUP BY maLoHang) lk
+                    ON lk.maLoHang = lh.maLoHang
+                WHERE bb.ngayXacNhan IS NOT NULL
+                    AND nv.vaiTro IN ('Quản trị viên', 'Quản lý kho')";
+        $params = [$maNhanVienDuyet];
+        if ($maLoHang !== '') { $sql .= ' AND lh.maLoHang = ?'; $params[] = $maLoHang; }
+        if ($tuNgay !== '') { $sql .= ' AND COALESCE(ptn.ngayTiepNhan, lh.ngayTao) >= ?'; $params[] = $tuNgay . ' 00:00:00'; }
+        if ($denNgay !== '') { $sql .= ' AND COALESCE(ptn.ngayTiepNhan, lh.ngayTao) < DATE_ADD(?, INTERVAL 1 DAY)'; $params[] = $denNgay; }
+        return static::all($sql . ' ORDER BY bb.ngayXacNhan DESC, lh.maLoHang DESC LIMIT 100', $params);
     }
 
     public static function chiTietLoHangUC09(string $maLoHang, string $maNhanVienDuyet): ?array
@@ -328,11 +376,12 @@ class LoHang extends Model
             FROM LoHang lh
             INNER JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
             INNER JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+            INNER JOIN ViTriLuuTru vtn ON vtn.maViTri = ptn.maViTriTam
+            INNER JOIN KhuVuc kvtn ON kvtn.maKhuVuc = vtn.maKhuVuc
             INNER JOIN NhanVien nv ON nv.maNhanVien = ?
-            INNER JOIN Kho k ON k.maKho = nv.maKho
+            INNER JOIN Kho k ON k.maKho = kvtn.maKho
             WHERE nv.vaiTro = 'Nhân viên kho' AND nv.trangThai = 'Đang làm việc'
                 AND k.trangThai = 'Đang hoạt động'
-                AND (k.loaiKho = hh.loaiHangHoa OR k.loaiKho = 'Tổng hợp')
                 AND hh.loaiHangHoa IN ('Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia')
                 AND lh.trangThaiQC = 'Đã đạt chuẩn'
                 AND lh.trangThaiVongDoi = 'Đã tạo'
@@ -343,7 +392,11 @@ class LoHang extends Model
                         AND bb.ngayXacNhan IS NOT NULL)
                 AND NOT EXISTS (SELECT 1 FROM ChiTietPhieuNhapKho ct
                     INNER JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho
-                    WHERE ct.maLoHang = lh.maLoHang AND pn.trangThai <> 'Đã hủy')";
+                    WHERE ct.maLoHang = lh.maLoHang AND pn.trangThai <> 'Đã hủy')
+                AND EXISTS (SELECT 1 FROM LuuKho lk WHERE lk.maLoHang = lh.maLoHang AND lk.maPhieuNhapKho IS NULL)
+                AND ABS((SELECT IFNULL(SUM(lk.soLuongPhanBo), 0) FROM LuuKho lk
+                    WHERE lk.maLoHang = lh.maLoHang AND lk.maPhieuNhapKho IS NULL)
+                    - lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi)) <= 0.0005";
     }
 
     private static function boLocUC10(string $maNhanVien, string $maLoHang,
@@ -748,18 +801,19 @@ class LoHang extends Model
     {
         $sql = "SELECT lh.maLoHang, lh.maHangHoa, lh.ngaySanXuat, lh.ngayHetHan, lh.soLuongBanDau, lh.trangThaiQC, lh.trangThaiVongDoi,
                 hh.tenHangHoa, hh.donViTinhChuan, hh.heSoQuyDoi, hh.loaiHangHoa, k.maKho, k.tenKho,
+                ptn.maViTriTam, vt.tenViTri AS tenViTriNguon, kv.tenKhuVuc AS tenKhuVucNguon,
                 lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) AS daNhap,
                 0 AS daCt, IFNULL(lk.daPb, 0) AS daPhanBo,
                 lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) - IFNULL(lk.daPb, 0) AS conLai
             FROM LoHang lh
             JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
             JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
-            JOIN Kho k ON k.trangThai = 'Đang hoạt động'
+            JOIN ViTriLuuTru vt ON vt.maViTri = ptn.maViTriTam
+            JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+            JOIN Kho k ON k.maKho = kv.maKho AND k.trangThai = 'Đang hoạt động'
             LEFT JOIN (SELECT maLoHang, SUM(soLuongPhanBo) AS daPb FROM LuuKho WHERE maPhieuNhapKho IS NULL GROUP BY maLoHang) lk ON lk.maLoHang = lh.maLoHang
             WHERE lh.trangThaiQC IN ('Đã đạt chuẩn', 'Đạt') AND lh.trangThaiVongDoi = 'Đã tạo' AND lh.ngayHetHan >= CURDATE()
               AND ptn.trangThai NOT IN ('Đã hủy', 'Đã từ chối tiếp nhận')
-              AND k.loaiKho IN ('Nguyên liệu', 'Thành phẩm', 'Tổng hợp')
-              AND k.loaiKho IN ('Tổng hợp', CASE WHEN hh.loaiHangHoa = 'Bán thành phẩm' THEN 'Nguyên liệu' ELSE hh.loaiHangHoa END)
               AND NOT EXISTS (SELECT 1 FROM ChiTietPhieuNhapKho ct JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho
                               WHERE ct.maLoHang = lh.maLoHang AND pn.trangThai <> 'Đã hủy')
               AND lh.soLuongBanDau * IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi) - IFNULL(lk.daPb, 0) > 0.000001";

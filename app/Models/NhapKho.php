@@ -16,14 +16,16 @@ class NhapKho extends Model
         return $khoa ? ' FOR UPDATE' : '';
     }
 
-    private static function khoPhuTrach(string $maNhanVien, bool $khoa): array
+    private static function khoPhuTrach(string $maNhanVien, bool $khoa, ?string $maKhoDich = null): array
     {
         $nv = static::one('SELECT maNhanVien, hoTen, vaiTro, trangThai, maKho FROM NhanVien WHERE maNhanVien = ?' . static::khoa($khoa), [$maNhanVien]);
-        if (!$nv || $nv['vaiTro'] !== 'Nhân viên kho' || $nv['trangThai'] !== 'Đang làm việc' || empty($nv['maKho'])) {
+        if (!$nv || $nv['vaiTro'] !== 'Nhân viên kho' || $nv['trangThai'] !== 'Đang làm việc') {
             throw new DomainException('Bạn không có quyền lập phiếu nhập kho.');
         }
-        $kho = static::one('SELECT * FROM Kho WHERE maKho = ?' . static::khoa($khoa), [$nv['maKho']]);
-        if (!$kho || $kho['trangThai'] !== 'Đang hoạt động' || !in_array($kho['loaiKho'], ['Nguyên liệu', 'Thành phẩm', 'Tổng hợp'], true)) {
+        $maKho = $maKhoDich ?? (string)($nv['maKho'] ?? '');
+        if ($maKho === '') throw new DomainException('Không xác định được kho nhận của phiếu nhập.');
+        $kho = static::one('SELECT * FROM Kho WHERE maKho = ?' . static::khoa($khoa), [$maKho]);
+        if (!$kho || $kho['trangThai'] !== 'Đang hoạt động') {
             throw new DomainException('Kho phụ trách không thuộc phạm vi nhập kho hoặc không hoạt động.');
         }
         $kho['hoTenNhanVien'] = $nv['hoTen'];
@@ -69,15 +71,19 @@ class NhapKho extends Model
     {
         $ghiChu = trim($ghiChu);
         $soLuong = static::kiemTraDauVao($maLoHang, $maNhanVien, $soLuongNhap, $ghiChu);
-        // Thứ tự khóa: lô -> nhân viên/kho -> chứng từ -> vị trí -> tồn kho.
+        // Thứ tự khóa: lô -> nhân viên -> chứng từ/kho đích -> vị trí -> tồn kho.
         $lo = static::one('SELECT * FROM LoHang WHERE maLoHang = ?' . static::khoa($khoa), [$maLoHang]);
         if (!$lo) throw new DomainException('Lô hàng không tồn tại.');
         if ($lo['trangThaiVongDoi'] !== 'Đã tạo') throw new DomainException('Lô hàng đã được nhập kho hoặc không còn ở trạng thái chờ nhập kho.');
         if ($lo['trangThaiQC'] !== 'Đã đạt chuẩn') throw new DomainException('Lô hàng chưa được xác nhận đạt chất lượng.');
-        $kho = static::khoPhuTrach($maNhanVien, $khoa);
+        $ptn = static::one('SELECT * FROM PhieuTiepNhan WHERE maPhieuTiepNhan = ?' . static::khoa($khoa), [$lo['maPhieuTiepNhan']]);
+        if (!$ptn || in_array($ptn['trangThai'], ['Đã hủy','Đã từ chối tiếp nhận'], true)) throw new DomainException('Thiếu phiếu tiếp nhận hợp lệ.');
+        $khoTiepNhan = static::one('SELECT kv.maKho FROM ViTriLuuTru vt JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ?' . static::khoa($khoa), [$ptn['maViTriTam']]);
+        if (!$khoTiepNhan) throw new DomainException('Không xác định được kho nhận của phiếu tiếp nhận.');
+        $kho = static::khoPhuTrach($maNhanVien, $khoa, (string)$khoTiepNhan['maKho']);
         $hh = static::one('SELECT * FROM HangHoa WHERE maHangHoa = ?' . static::khoa($khoa), [$lo['maHangHoa']]);
-        if (!$hh || !in_array($hh['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia'], true) || !in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$hh['loaiHangHoa']), true)) {
-            throw new DomainException('Lô hàng không thuộc phạm vi kho bạn phụ trách.');
+        if (!$hh || !in_array($hh['loaiHangHoa'], ['Nguyên liệu', 'Thành phẩm', 'Bao bì', 'Bán thành phẩm', 'Phụ gia'], true)) {
+            throw new DomainException('Loại hàng hóa của lô không hợp lệ để nhập kho.');
         }
         $daNhap = static::one("SELECT ct.maChiTietPhieuNhap FROM ChiTietPhieuNhapKho ct INNER JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = ct.maPhieuNhapKho WHERE ct.maLoHang = ? AND pn.trangThai <> 'Đã hủy' LIMIT 1" . static::khoa($khoa), [$maLoHang]);
         if ($daNhap) throw new DomainException('Lô hàng đã được lập phiếu nhập kho.');
@@ -88,8 +94,6 @@ class NhapKho extends Model
         $heSo = $dvt === 'kg' ? 1.0 : (float)$hh['heSoQuyDoi'];
         $kg = $soLuong * $heSo;
         if (!in_array($dvt, ['kg','bao','thùng'], true) || !is_finite($heSo) || $heSo <= 0 || !is_finite($kg) || $kg <= 0) throw new DomainException('Đơn vị tính hoặc hệ số quy đổi không hợp lệ.');
-        $ptn = static::one('SELECT * FROM PhieuTiepNhan WHERE maPhieuTiepNhan = ?' . static::khoa($khoa), [$lo['maPhieuTiepNhan']]);
-        if (!$ptn || in_array($ptn['trangThai'], ['Đã hủy','Đã từ chối tiếp nhận'], true)) throw new DomainException('Thiếu phiếu tiếp nhận hợp lệ.');
         $bb = static::all("SELECT maBienBan, maNhanVienDuyet, ngayXacNhan FROM BienBanKiemDinhChatLuong WHERE maLoHang = ? AND trangThai = 'Đã duyệt' AND ketLuan = 'Đạt' AND maNhanVienDuyet IS NOT NULL AND ngayXacNhan IS NOT NULL" . static::khoa($khoa), [$maLoHang]);
         if (count($bb) !== 1) throw new DomainException('Cần đúng một biên bản kiểm định đã được xác nhận đạt.');
         // Tự động tìm yêu cầu nhập theo nguồn và mặt hàng; không chọn ngẫu nhiên.
@@ -111,7 +115,8 @@ class NhapKho extends Model
         $phanBo = [];
         foreach ($pb as $x) {
             $vt = static::one("SELECT vt.maViTri, vt.tenViTri, vt.sucChuaToiDa, vt.trangThai, kv.maKho, kv.trangThai AS trangThaiKhuVuc FROM ViTriLuuTru vt JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc WHERE vt.maViTri = ?" . static::khoa($khoa), [$x['maViTri']]);
-            if (!$vt || $vt['maKho'] !== $kho['maKho'] || $vt['trangThaiKhuVuc'] !== 'Đang hoạt động' || !in_array($vt['trangThai'], ['Đang để trống','Đang chứa hàng'], true)) throw new DomainException('Vị trí ' . $x['maViTri'] . ' không còn sử dụng được trong kho bạn phụ trách. Hãy phân bổ lại.');
+            // Vị trí có thể đã đầy vì chính phần phân bổ đang chờ nhập; tổng sức chứa được kiểm tra ngay dưới.
+            if (!$vt || $vt['maKho'] !== $kho['maKho'] || $vt['trangThaiKhuVuc'] !== 'Đang hoạt động' || !in_array($vt['trangThai'], ['Đang để trống','Đang chứa hàng','Đã lấp đầy'], true)) throw new DomainException('Vị trí ' . $x['maViTri'] . ' không còn sử dụng được trong kho bạn phụ trách. Hãy phân bổ lại.');
             $ton = (float)(static::one('SELECT IFNULL(SUM(soLuongTon),0) AS s FROM TonKho WHERE maViTri = ?', [$x['maViTri']])['s'] ?? 0);
             $khac = (float)(static::one('SELECT IFNULL(SUM(soLuongPhanBo),0) AS s FROM LuuKho WHERE maViTri = ? AND maPhieuNhapKho IS NULL AND maLoHang <> ?', [$x['maViTri'], $maLoHang])['s'] ?? 0);
             if ($ton + $khac + (float)$x['soLuongPhanBo'] > (float)$vt['sucChuaToiDa'] + 0.000001) throw new DomainException('Vị trí ' . $x['maViTri'] . ' không đủ sức chứa. Hãy phân bổ lại.');
@@ -180,8 +185,19 @@ class NhapKho extends Model
                 ViTriLuuTru::refreshStatus($p['maViTri']);
             }
             if (static::exec("UPDATE LoHang SET trangThaiVongDoi = 'Đang lưu kho' WHERE maLoHang = ? AND trangThaiVongDoi = 'Đã tạo' AND trangThaiQC = 'Đã đạt chuẩn'", [$maLoHang]) !== 1) throw new DomainException('Lô hàng không còn đủ điều kiện nhập kho.');
-            // Một yêu cầu có thể gồm nhiều mặt hàng/lô. Không tự kết thúc toàn bộ yêu cầu.
-            static::exec("UPDATE PhieuYeuCauNhapKho SET trangThai = 'Đang nhập kho' WHERE maYeuCauNhap = ? AND trangThai = 'Chờ xử lý'", [$d['maYeuCauNhap']]);
+            // Yêu cầu kết thúc sau khi mọi mặt hàng đã có phiếu nhập hoàn tất.
+            static::exec("UPDATE PhieuYeuCauNhapKho y SET y.trangThai = CASE
+                WHEN NOT EXISTS (
+                    SELECT 1 FROM ChiTietYeuCauNhapKho yc
+                    WHERE yc.maYeuCauNhap = y.maYeuCauNhap AND NOT EXISTS (
+                        SELECT 1 FROM ChiTietPhieuNhapKho c
+                        JOIN PhieuNhapKho pn ON pn.maPhieuNhapKho = c.maPhieuNhapKho AND pn.trangThai = 'Đã nhập kho'
+                        JOIN LoHang l ON l.maLoHang = c.maLoHang AND l.maHangHoa = yc.maHangHoa
+                        JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = l.maPhieuTiepNhan AND ptn.maXuong = y.maXuong
+                        WHERE pn.maYeuCauNhap = y.maYeuCauNhap
+                    )
+                ) THEN 'Đã hoàn tất' ELSE 'Đang nhập kho' END
+                WHERE y.maYeuCauNhap = ?", [$d['maYeuCauNhap']]);
             $phieu = static::one('SELECT ngayNhapKho FROM PhieuNhapKho WHERE maPhieuNhapKho = ?', [$ma]);
             return array_merge($d,['thanhCong'=>true,'maPhieuNhapKho'=>$ma,'ngayNhapKho'=>$phieu['ngayNhapKho'],'soLuongTonSau'=>$kgTong,'trangThaiLo'=>'Đã nhập kho','trangThaiVongDoi'=>'Đang lưu kho','thongBao'=>'Lập phiếu nhập kho thành công']);
         });

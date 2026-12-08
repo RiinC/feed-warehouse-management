@@ -12,6 +12,7 @@ final class Database
     public $conn;
 
     private static $instance = null;
+    private bool $useLowercaseTableNames;
 
     public function __construct()
     {
@@ -21,6 +22,7 @@ final class Database
         $this->password = $config['password'];
         $this->dbname = $config['database'];
         $this->port = (int)($config['port'] ?? 3306);
+        $this->useLowercaseTableNames = $config['use_lowercase_table_names'] ?? false;
         $this->connect();
     }
 
@@ -57,7 +59,11 @@ final class Database
 
     public static function run(string $sql, array $params = []): \mysqli_stmt
     {
-        $stmt = self::connection()->prepare($sql);
+        $conn = self::connection();
+        if (self::$instance->useLowercaseTableNames) {
+            $sql = self::lowercaseTableReferences($sql);
+        }
+        $stmt = $conn->prepare($sql);
         if ($params) {
             $types = '';
             foreach ($params as $p) {
@@ -67,6 +73,28 @@ final class Database
         }
         $stmt->execute();
         return $stmt;
+    }
+
+    private static function lowercaseTableReferences(string $sql): string
+    {
+        // Bỏ qua chuỗi, định danh đã trích dẫn và chú thích trước khi tìm tên bảng.
+        $pattern = <<<'REGEX'
+            ~
+                '(?:\\.|''|[^'\\])*' (*SKIP)(*F)
+              | "(?:\\.|""|[^"\\])*" (*SKIP)(*F)
+              | `(?:``|[^`])*` (*SKIP)(*F)
+              | /\*.*?\*/ (*SKIP)(*F)
+              | (?:\#|--(?=\s))[^\r\n]* (*SKIP)(*F)
+              | \b(?:FOR|ON\s+DUPLICATE\s+KEY)\s+UPDATE\b (*SKIP)(*F)
+              | (\b(?:FROM|JOIN|INTO|UPDATE)\s+) (`[a-z_]\w*`|[a-z_]\w*)
+            ~isx
+            REGEX;
+
+        return preg_replace_callback(
+            $pattern,
+            static fn (array $match): string => $match[1] . strtolower($match[2]),
+            $sql
+        );
     }
 
     /** Mọi dòng kết quả (mảng kết hợp). */

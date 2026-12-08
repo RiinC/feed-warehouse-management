@@ -3,6 +3,8 @@ namespace App\Controllers;
 
 use App\Models\LoHang;
 use App\Models\ChatLuong;
+use App\Models\NhanVien;
+use App\Models\ThongBao;
 use Core\Auth;
 use DateTime;
 use DomainException;
@@ -237,7 +239,7 @@ class ChatLuongController extends Controller
             return;
         }
         $hanhDong = $this->layThamSoPOSTUC08('hanhDong');
-        if ($hanhDong === null || !in_array($hanhDong, ['kiemTra', 'quayLai', 'xacNhan'], true)) {
+        if ($hanhDong === null || !in_array($hanhDong, ['kiemTra', 'luu', 'quayLai', 'xacNhan'], true)) {
             $this->flash('error', 'Thao tác không hợp lệ.');
             $this->redirect('chat-luong');
             return;
@@ -248,8 +250,8 @@ class ChatLuongController extends Controller
             $this->redirect('login');
             return;
         }
-        if ($hanhDong === 'kiemTra') {
-            $this->kiemTraTruocKhiLuuUC08($maNhanVienQC);
+        if (in_array($hanhDong, ['kiemTra', 'luu'], true)) {
+            $this->kiemTraTruocKhiLuuUC08($maNhanVienQC, $hanhDong === 'luu');
             return;
         }
         $maXacNhan = $this->layThamSoPOSTUC08('maXacNhan');
@@ -324,7 +326,7 @@ class ChatLuongController extends Controller
         return false;
     }
 
-    private function kiemTraTruocKhiLuuUC08(string $maNhanVienQC): void
+    private function kiemTraTruocKhiLuuUC08(string $maNhanVienQC, bool $luuNgay = false): void
     {
         $maPhienNhap = $this->layThamSoPOSTUC08('maPhienNhap');
         $ketQua = $_POST['ketQua'] ?? [];
@@ -378,6 +380,34 @@ class ChatLuongController extends Controller
                 ketQua: $ketQua, loi: $loi, danhSachBienBan: $danhSachBienBan, bienBan: $bienBan,
                 maBienBan: $maBienBan, phienBan: $phienBan, maPhienNhap: $maPhienNhap);
             return;
+        }
+        if ($luuNgay) {
+            try {
+                $maBienBanDaLuu = ChatLuong::luuKetQuaUC08($maLoHang, $maNhanVienQC, $ketQua, $maBienBan, $phienBan);
+                unset($_SESSION['uc08_phien_nhap'][$maPhienNhap]);
+                try {
+                    $maKho = LoHang::maKhoTiepNhan($maLoHang);
+                    if ($maKho !== null) {
+                        ThongBao::notifyUsers(NhanVien::activeManagerIdsByKho($maKho, $maNhanVienQC), 'Có kết quả QC chờ phê duyệt',
+                            'Biên bản ' . $maBienBanDaLuu . ' của lô ' . $maLoHang . ' đang chờ Quản lý kho ' . $maKho . ' phê duyệt.',
+                            'chat-luong/confirm-result', 'warning');
+                    }
+                } catch (Throwable $notifyError) {
+                    // Lỗi thông báo không làm mất kết quả kiểm tra đã lưu.
+                }
+                $this->flash('success', 'Đã lưu kết quả kiểm tra. Biên bản ' . $maBienBanDaLuu . ' đang chờ Quản lý kho phê duyệt.');
+                $this->redirect('chat-luong/record-result?' . http_build_query([
+                    'maLoHang' => $maLoHang, 'maBienBan' => $maBienBanDaLuu, 'hanhDong' => 'xem'
+                ]));
+                return;
+            } catch (DomainException $e) {
+                $this->hienThiLaiFormUC08($maLoHang, $maBienBan, $phienBan, $maPhienNhap, $ketQua, $e->getMessage());
+                return;
+            } catch (Throwable $e) {
+                error_log('UC08 save result: ' . $e->getMessage());
+                $this->hienThiLaiFormUC08($maLoHang, $maBienBan, $phienBan, $maPhienNhap, $ketQua, 'Không thể lưu kết quả kiểm tra. Vui lòng thử lại.');
+                return;
+            }
         }
         if (!isset($_SESSION['uc08_cho_xac_nhan']) || !is_array($_SESSION['uc08_cho_xac_nhan'])) {
             $_SESSION['uc08_cho_xac_nhan'] = [];
@@ -608,11 +638,14 @@ class ChatLuongController extends Controller
         $denNgay = $this->layThamSoUC07('denNgay');
         $maChiTiet = $this->layThamSoUC07('maChiTiet');
         $maBienBan = $this->layThamSoUC07('maBienBan');
-        $soLuongMoiTrang = 10;
+        $soLuongMoiTrang = 6;
         $trang = max(1, (int) filter_var($_GET['page'] ?? 1, FILTER_VALIDATE_INT));
         $tongSoTrang = 1;
         $tongSoLoHang = 0;
+        $tongSoDanhSach = 0;
         $danhSachLoHang = [];
+        $danhSachDaXuLy = [];
+        $danhSachTongHop = [];
         $danhSachBienBan = [];
         $loHang = null;
         $bienBan = null;
@@ -622,6 +655,10 @@ class ChatLuongController extends Controller
         $thongBao = '';
         $canChonBienBan = false;
         $hienThiFormXacNhan = false;
+        $ketQuaXacNhanMacDinh = $this->layThamSoUC07('ketQuaXacNhan');
+        if (!in_array($ketQuaXacNhanMacDinh, ['Đạt', 'Không đạt'], true)) {
+            $ketQuaXacNhanMacDinh = '';
+        }
 
         if ($maLoHang === null || $tuNgay === null || $denNgay === null || $maChiTiet === null || $maBienBan === null) {
             $thongBao = 'Thông tin tra cứu không hợp lệ.';
@@ -640,11 +677,31 @@ class ChatLuongController extends Controller
         } else {
             try {
                 $tongSoLoHang = LoHang::demLoHangChoXacNhanUC09($maNhanVienDuyet, $maLoHang, $tuNgay, $denNgay);
-                $tongSoTrang = max(1, (int) ceil($tongSoLoHang / $soLuongMoiTrang));
+                $danhSachLoHang = LoHang::traCuuLoHangChoXacNhanUC09($maNhanVienDuyet, $maLoHang, $tuNgay, $denNgay);
+                $danhSachDaXuLy = LoHang::traCuuLoHangDaXuLyUC09($maNhanVienDuyet, $maLoHang, $tuNgay, $denNgay);
+                foreach ($danhSachLoHang as $row) {
+                    $row['laChoXacNhan'] = true;
+                    $row['tinhTrangBang'] = $row['trangThaiChatLuong'];
+                    $danhSachTongHop[] = $row;
+                }
+                foreach ($danhSachDaXuLy as $row) {
+                    $row['tenLoHang'] = $row['tenHangHoa'];
+                    $row['laChoXacNhan'] = false;
+                    $row['tinhTrangBang'] = $row['tinhTrangXuLy'];
+                    $danhSachTongHop[] = $row;
+                }
+                usort($danhSachTongHop, static function (array $a, array $b): int {
+                    if ($a['laChoXacNhan'] !== $b['laChoXacNhan']) return $a['laChoXacNhan'] ? -1 : 1;
+                    $dateA = strtotime((string)($a['ngayXacNhan'] ?? $a['thoiGianTiepNhan'] ?? '')) ?: 0;
+                    $dateB = strtotime((string)($b['ngayXacNhan'] ?? $b['thoiGianTiepNhan'] ?? '')) ?: 0;
+                    return $dateB <=> $dateA;
+                });
+                $tongSoDanhSach = count($danhSachTongHop);
+                $tongSoTrang = max(1, (int)ceil($tongSoDanhSach / $soLuongMoiTrang));
                 $trang = min($trang, $tongSoTrang);
-                $danhSachLoHang = LoHang::traCuuLoHangChoXacNhanUC09($maNhanVienDuyet, $maLoHang, $tuNgay, $denNgay, $trang, $soLuongMoiTrang);
-                if (empty($danhSachLoHang)) {
-                    $thongBao = 'Không tìm thấy lô hàng chờ xác nhận phù hợp.';
+                $danhSachTongHop = array_slice($danhSachTongHop, ($trang - 1) * $soLuongMoiTrang, $soLuongMoiTrang);
+                if (empty($danhSachTongHop)) {
+                    $thongBao = 'Không tìm thấy lô hàng phù hợp.';
                 }
                 if ($maChiTiet !== '') {
                     $loHang = LoHang::chiTietLoHangUC09($maChiTiet, $maNhanVienDuyet);
@@ -699,7 +756,9 @@ class ChatLuongController extends Controller
             maChiTiet: $maChiTiet ?? '', maBienBan: $maBienBan ?? '', phienBan: $phienBan,
             thongBao: $thongBao, trang: $trang, tongSoTrang: $tongSoTrang,
             tongSoLoHang: $tongSoLoHang, soLuongMoiTrang: $soLuongMoiTrang,
-            canChonBienBan: $canChonBienBan, hienThiFormXacNhan: $hienThiFormXacNhan);
+            canChonBienBan: $canChonBienBan, hienThiFormXacNhan: $hienThiFormXacNhan,
+            ketQuaXacNhan: $ketQuaXacNhanMacDinh, danhSachDaXuLy: $danhSachDaXuLy,
+            danhSachTongHop: $danhSachTongHop, tongSoDanhSach: $tongSoDanhSach);
     }
 
     private function kiemTraBienBanDuyNhatUC09(string $maLoHang, string $maBienBan, string $maNhanVienDuyet): void
@@ -772,13 +831,64 @@ class ChatLuongController extends Controller
                 $thongBao .= ' ' . $huongXuLy;
             }
             $this->flash('success', $thongBao);
-            $this->redirect('chat-luong/confirm-result');
+            $this->redirect($ketQuaXacNhan === 'Đạt'
+                ? 'gan-lo-hang?q=' . rawurlencode($maLoHang)
+                : 'chat-luong/confirm-result');
             return;
         } catch (DomainException $e) {
             $this->hienThiLaiFormUC09($maLoHang, $maBienBan, $maNhanVienDuyet, $ketQuaXacNhan, $lyDoKhongDat, $phienBan, $e->getMessage());
         } catch (Throwable $e) {
             error_log('UC09 - Xác nhận: ' . $e->getMessage());
             $this->hienThiLaiFormUC09($maLoHang, $maBienBan, $maNhanVienDuyet, $ketQuaXacNhan, $lyDoKhongDat, $phienBan, 'Không thể xác nhận kết quả kiểm tra. Vui lòng thử lại.');
+        }
+    }
+
+    /** Quản lý kho xác nhận nhanh ngay từ danh sách chờ duyệt. */
+    public function quickConfirmResult(): void
+    {
+        if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+            http_response_code(405);
+            return;
+        }
+        $maNhanVienDuyet = $this->kiemTraQuyenUC09();
+        if ($maNhanVienDuyet === null) return;
+        $maLoHang = $this->layThamSoPOSTUC09('maLoHang');
+        $ketQuaXacNhan = $this->layThamSoPOSTUC09('ketQuaXacNhan');
+        $lyDoKhongDat = $this->layThamSoPOSTUC09('lyDoKhongDat') ?? '';
+        if ($maLoHang === null || !$this->kiemTraMaLoUC07($maLoHang) ||
+            !in_array($ketQuaXacNhan, ['Đạt', 'Không đạt'], true)) {
+            $this->flash('error', 'Thông tin xác nhận không hợp lệ.');
+            $this->redirect('chat-luong/confirm-result');
+            return;
+        }
+        try {
+            $danhSachBienBan = LoHang::layDanhSachBienBanUC09($maLoHang, $maNhanVienDuyet);
+            if (count($danhSachBienBan) !== 1) {
+                throw new DomainException('Lô hàng không còn đúng một biên bản chờ duyệt. Vui lòng tải lại danh sách.');
+            }
+            $maBienBan = (string)$danhSachBienBan[0]['maBienBan'];
+            $duLieu = ChatLuong::layDuLieuXacNhanUC09($maLoHang, $maBienBan, $maNhanVienDuyet);
+            if ($duLieu === null) throw new DomainException('Kết quả QC đã thay đổi hoặc không còn chờ duyệt.');
+            $loi = ChatLuong::kiemTraDuLieuUC09($ketQuaXacNhan, $lyDoKhongDat);
+            if (!empty($loi)) throw new DomainException((string)reset($loi));
+            if ($ketQuaXacNhan === 'Đạt') $lyDoKhongDat = '';
+            $ketQuaXuLy = ChatLuong::xacNhanKetQuaUC09(
+                $maLoHang, $maBienBan, $maNhanVienDuyet, $ketQuaXacNhan, $lyDoKhongDat, $duLieu['phienBan']);
+            if (($ketQuaXuLy['thanhCong'] ?? false) !== true) throw new DomainException('Không thể xác nhận kết quả kiểm tra.');
+            $this->huyPhienLoHangUC09($maLoHang);
+            $this->flash('success', $ketQuaXacNhan === 'Đạt'
+                ? 'Đã xác nhận QC đạt. Tiếp tục phân bổ vị trí lưu kho.'
+                : 'Đã từ chối lô hàng theo kết quả QC.');
+            $this->redirect($ketQuaXacNhan === 'Đạt'
+                ? 'gan-lo-hang?q=' . rawurlencode($maLoHang)
+                : 'chat-luong/confirm-result');
+        } catch (DomainException $e) {
+            $this->flash('error', $e->getMessage());
+            $this->redirect('chat-luong/confirm-result');
+        } catch (Throwable $e) {
+            error_log('UC09 - Xác nhận nhanh: ' . $e->getMessage());
+            $this->flash('error', 'Không thể xác nhận lô hàng. Vui lòng thử lại.');
+            $this->redirect('chat-luong/confirm-result');
         }
     }
 
@@ -956,7 +1066,8 @@ class ChatLuongController extends Controller
         string $maBienBan = '', string $phienBan = '', string $thongBao = '', int $trang = 1,
         int $tongSoTrang = 1, int $tongSoLoHang = 0, int $soLuongMoiTrang = 10,
         bool $canChonBienBan = false, bool $hienThiFormXacNhan = false, string $ketQuaXacNhan = '',
-        string $lyDoKhongDat = '', bool $choXacNhan = false, string $maXacNhan = ''): void
+        string $lyDoKhongDat = '', bool $choXacNhan = false, string $maXacNhan = '',
+        array $danhSachDaXuLy = [], array $danhSachTongHop = [], int $tongSoDanhSach = 0): void
     {
         $maNhanVienDuyet = (string)(Auth::staffId() ?? '');
         $ketLuanQC = $bienBan['ketLuan'] ?? '';
@@ -972,10 +1083,14 @@ class ChatLuongController extends Controller
                 $huongXuLyDuKien = 'Lô thành phẩm sẽ được ghi nhận cách ly và xác định kho hàng lỗi làm kho đích dự kiến.';
             }
         }
+        $laQuanLyKho = Auth::role() === ROLE_MANAGER;
         $this->render('chat-luong/confirm-result', [
             'danhSachLoHang' => $danhSachLoHang, 'maLoHang' => $maLoHang, 'tuNgay' => $tuNgay,
             'denNgay' => $denNgay, 'thongBao' => $thongBao, 'trang' => $trang, 'tongSoTrang' => $tongSoTrang,
             'tongSoLoHang' => $tongSoLoHang, 'soLuongMoiTrang' => $soLuongMoiTrang,
+            'danhSachDaXuLy' => $danhSachDaXuLy,
+            'danhSachTongHop' => $danhSachTongHop,
+            'tongSoDanhSach' => $tongSoDanhSach,
             'loHang' => $loHang, 'maChiTiet' => $maChiTiet, 'loaiHangHoa' => $loaiHangHoa,
             'danhSachBienBan' => $danhSachBienBan, 'bienBan' => $bienBan, 'maBienBan' => $maBienBan,
             'canChonBienBan' => $canChonBienBan, 'ketQua' => $ketQua, 'ketLuanQC' => $ketLuanQC,
@@ -984,8 +1099,10 @@ class ChatLuongController extends Controller
             'lyDoKhongDat' => $lyDoKhongDat, 'choXacNhan' => $choXacNhan, 'maXacNhan' => $maXacNhan,
             'huongXuLyDuKien' => $huongXuLyDuKien, 'loi' => $loi
         ], [
-            'title' => 'Xác nhận kết quả kiểm tra chất lượng', 'module' => 'chat-luong',
-            'breadcrumb' => [['Kiểm tra chất lượng', 'chat-luong'], ['Xác nhận kết quả kiểm tra chất lượng', null]]
+            'title' => $laQuanLyKho ? 'Nhập kho' : 'Xác nhận kết quả kiểm tra chất lượng', 'module' => 'chat-luong',
+            'breadcrumb' => $laQuanLyKho
+                ? [['Nhập kho', null]]
+                : [['Kiểm tra chất lượng', 'chat-luong'], ['Xác nhận kết quả kiểm tra chất lượng', null]]
         ]);
     }
 }

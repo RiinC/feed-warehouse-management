@@ -61,7 +61,7 @@ $badge = ['Còn hạn' => 'badge-ok', 'Hết hạn' => 'badge-danger', 'Đã xu�
     }
     render_data_table($cols, $rows, [
         'empty'   => $error ? 'Không thể thực hiện tra cứu' : ($invalid ? 'Vui lòng nhập lại tiêu chí tìm kiếm.' : ($hasFilter ? 'Không tìm thấy lô hàng' : 'Chưa có lô hàng nào.')),
-        'actions' => fn($r) => '<a class="btn btn-sm" href="' . e(route('lo-hang', ['mode' => 'view', 'id' => $r['maLoHang']] + $listQuery)) . '">Xem chi tiết</a>',
+        'actions' => fn($r) => '<a class="btn btn-sm" href="' . e(route('lo-hang', ['mode' => 'view', 'id' => $r['maLoHang']] + $listQuery)) . '">Chi tiết</a>',
     ]);
     render_pagination($page, $total, $perPage, route('lo-hang'));
     ?>

@@ -179,14 +179,18 @@ class PhieuYeuCauXuatKho extends Model
     /** Hàng hóa được phép chọn khi lập yêu cầu xuất. */
     public static function productOptions(): array
     {
+        $maKho = self::currentStaffKho();
         return static::all(
             "SELECT h.maHangHoa, h.tenHangHoa, h.loaiHangHoa, h.donViTinhChuan,
                     h.heSoQuyDoi,
                     COALESCE((
-                        SELECT SUM(t.soLuongTon - t.soLuongCachLy)
+                        SELECT SUM(GREATEST(0, t.soLuongTon - t.soLuongDaGiu - t.soLuongCachLy))
                         FROM TonKho t
                         JOIN LoHang l ON l.maLoHang = t.maLoHang
+                        JOIN ViTriLuuTru vt ON vt.maViTri = t.maViTri
+                        JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
                         WHERE l.maHangHoa = h.maHangHoa
+                          AND kv.maKho = ?
                           AND (t.soLuongTon - t.soLuongCachLy) > 0.000001
                           AND l.ngayHetHan >= CURDATE()
                           AND l.trangThaiQC = 'Đã đạt chuẩn'
@@ -194,7 +198,9 @@ class PhieuYeuCauXuatKho extends Model
                     ), 0) AS availableKg
              FROM HangHoa h
              WHERE h.trangThai = 'Đang kinh doanh'
-             ORDER BY h.tenHangHoa, h.maHangHoa"
+             HAVING availableKg > 0.000001
+             ORDER BY h.tenHangHoa, h.maHangHoa",
+            [$maKho]
         );
     }
 

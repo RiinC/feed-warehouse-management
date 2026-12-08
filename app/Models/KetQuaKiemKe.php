@@ -113,14 +113,13 @@ class KetQuaKiemKe extends Model
                          WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
                         [$ma, $maLoHang, $maViTri]
                     );
-                    if (true) { // R-06: chup mot lan neu bien ban cu chua co snapshot (captureSnapshot bo qua khi da co)
-                        BienBanKiemKe::captureSnapshot($ma);
-                        $snap = static::one(
-                            'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
-                             WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
-                            [$ma, $maLoHang, $maViTri]
-                        );
-                    }
+                    // Biên bản cũ có thể chưa chụp snapshot; captureSnapshot tự bỏ qua nếu đã có.
+                    BienBanKiemKe::captureSnapshot($ma);
+                    $snap = static::one(
+                        'SELECT soLuongTon FROM SnapshotTonKhoKiemKe
+                         WHERE maBienBanKiemKe = ? AND maLoHang = ? AND maViTri = ? LIMIT 1',
+                        [$ma, $maLoHang, $maViTri]
+                    );
                     if ($snap) {
                         $curSoSach = (float)$snap['soLuongTon'];
                     } else {
@@ -129,7 +128,7 @@ class KetQuaKiemKe extends Model
                             'SELECT soLuongTon FROM TonKho WHERE maLoHang = ? AND maViTri = ? LIMIT 1',
                             [$maLoHang, $maViTri]
                         );
-                        $curSoSach = 0.0;
+                        $curSoSach = (float)($tk['soLuongTon'] ?? 0);
                     }
 
                     $kqCode = MaChungTu::next('KetQuaKiemKe');
@@ -169,7 +168,16 @@ class KetQuaKiemKe extends Model
                         );
                     }
                 } else {
-                    static::exec('DELETE FROM ChenhLechKiemKe WHERE maKetQuaKiemKe = ?', [$kqCode]);
+                    $existingCL = static::one('SELECT maChenhLech FROM ChenhLechKiemKe WHERE maKetQuaKiemKe = ?', [$kqCode]);
+                    if ($existingCL) {
+                        // Giữ dòng chênh lệch để các phương án lịch sử vẫn tham chiếu hợp lệ.
+                        static::exec(
+                            'UPDATE ChenhLechKiemKe
+                             SET loaiChenhLech = ?, soLuongChenhLech = 0, nguyenNhan = NULL, moTaChiTiet = NULL
+                             WHERE maChenhLech = ?',
+                            ['Không chênh lệch', $existingCL['maChenhLech']]
+                        );
+                    }
                 }
             }
 
@@ -182,8 +190,8 @@ class KetQuaKiemKe extends Model
     {
         return (bool)static::one(
             "SELECT 1 AS x FROM ChenhLechKiemKe c JOIN PhuongAnXuLy p ON p.maChenhLech = c.maChenhLech
-             WHERE c.maKetQuaKiemKe = ? AND p.trangThai IN ('Chờ phê duyệt', 'Đã phê duyệt', 'Đã thi hành') LIMIT 1",
-            [$maKetQua]
+             WHERE c.maKetQuaKiemKe = ? AND p.trangThai IN (?, ?, ?, 'Chờ phê duyệt', 'Đã phê duyệt', 'Đã thi hành') LIMIT 1",
+            [$maKetQua, PhuongAnXuLy::TT_CHO, PhuongAnXuLy::TT_DUYET, PhuongAnXuLy::TT_HOAN_TAT]
         );
     }
 }

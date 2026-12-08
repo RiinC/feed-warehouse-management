@@ -165,8 +165,7 @@ $urlChiTiet = route('kiem-ke/detail', ['ma' => $bb['maBienBanKiemKe']]);
 </div>
 <?php if ($coTheXuLy && $xongHet): ?>
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 12px 16px; margin-bottom: 16px; border-radius: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; font-size: 13px;">
-        <span>Đã xử lý xong toàn bộ chênh lệch — mở chi tiết biên bản để <strong>chốt biên bản</strong>.</span>
-        <a class="kkd-btn kkd-btn-ghost" href="<?= e($urlChiTiet) ?>">Mở chi tiết biên bản</a>
+        <span>Đã thi hành xong toàn bộ phương án; biên bản được tự động hoàn tất, không cần xác nhận thêm.</span>
     </div>
 <?php endif; ?>
 <!-- 3. DANH SÁCH XỬ LÝ CHÊNH LỆCH (mỗi dòng chênh lệch = một dòng xử lý; bố cục đồng bộ bảng phương án xử lý của hàng bất thường) -->
@@ -297,12 +296,15 @@ $urlChiTiet = route('kiem-ke/detail', ['ma' => $bb['maBienBanKiemKe']]);
                                 <?php endif; ?>
                             <?php elseif ($trangThaiPa === \App\Models\PhuongAnXuLy::TT_DUYET): ?>
                                 <?php if ($coTheXuLy && can('kiem-ke', 'handle')): ?>
-                                    <form class="kkd-form" method="post" action="<?= e(route('kiem-ke/execute')) ?>">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">
-                                        <input type="hidden" name="maPhuongAn" value="<?= e($pa['maPhuongAn']) ?>">
-                                        <button class="kkd-btn kkd-btn-primary" type="submit" data-confirm="Thi hành phương án và cập nhật tồn kho?">Thi hành</button>
-                                    </form>
+                                    <div class="kkd-act-cell">
+                                        <form class="kkd-form" method="post" action="<?= e(route('kiem-ke/execute')) ?>">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">
+                                            <input type="hidden" name="maPhuongAn" value="<?= e($pa['maPhuongAn']) ?>">
+                                            <button class="kkd-btn kkd-btn-primary" type="submit" data-confirm="Thi hành phương án và cập nhật tồn kho?">Thi hành</button>
+                                        </form>
+                                        <button class="kkd-btn kkd-btn-no kkd-btn-sm" type="button" onclick="kkCancel('<?= e($pa['maPhuongAn']) ?>')">Hủy</button>
+                                    </div>
                                 <?php else: ?>
                                     <span class="kkd-muted">Chờ Quản lý kho thi hành</span>
                                 <?php endif; ?>
@@ -419,6 +421,28 @@ function kkReject(maPhuongAn) {
         okColor: '#dc2626',
         onConfirm: function (lyDo) {
             fwModal.postForm('<?= e(route('kiem-ke/reject')) ?>', {
+                csrf_token: '<?= e(csrf_token()) ?>',
+                ma: '<?= e($bb['maBienBanKiemKe']) ?>',
+                maPhuongAn: maPhuongAn,
+                lyDo: lyDo
+            });
+        }
+    });
+}
+
+function kkCancel(maPhuongAn) {
+    fwModal.prompt({
+        title: 'Hủy phương án xử lý',
+        htmlMessage: 'Phương án <strong>' + maPhuongAn + '</strong> chưa thi hành. Bạn có thể đề xuất phương án khác sau khi hủy.',
+        label: 'Lý do hủy (không bắt buộc)',
+        placeholder: 'Nhập lý do hủy phương án...',
+        required: false,
+        tone: 'danger',
+        icon: '!',
+        okText: 'Xác nhận hủy',
+        okColor: '#dc2626',
+        onConfirm: function (lyDo) {
+            fwModal.postForm('<?= e(route('kiem-ke/cancel-proposal')) ?>', {
                 csrf_token: '<?= e(csrf_token()) ?>',
                 ma: '<?= e($bb['maBienBanKiemKe']) ?>',
                 maPhuongAn: maPhuongAn,

@@ -56,6 +56,20 @@ class NhanVien extends Model
         return $except === null ? $ids : array_values(array_diff($ids, [$except]));
     }
 
+    /** Nhân viên QC có phân công còn hiệu lực tại kho nhận. */
+    public static function activeQcIdsByKho(string $maKho, ?string $except = null): array
+    {
+        $rows = static::all("SELECT DISTINCT n.maNhanVien FROM NhanVien n
+            INNER JOIN PhanCongKho pc ON pc.maNhanVien = n.maNhanVien
+            WHERE n.trangThai = 'Đang làm việc' AND n.vaiTro = 'Nhân viên QC'
+                AND pc.maKho = ? AND pc.trangThai = 'Đang hiệu lực'
+                AND (pc.tuNgay IS NULL OR pc.tuNgay <= CURDATE())
+                AND (pc.denNgay IS NULL OR pc.denNgay >= CURDATE())
+            ORDER BY n.maNhanVien", [$maKho]);
+        $ids = array_column($rows, 'maNhanVien');
+        return $except === null ? $ids : array_values(array_diff($ids, [$except]));
+    }
+
     /* ---------------------- Quản trị nhân sự (Batch 11) ---------------------- */
 
     /** [vaiTro => "vaiTro (số người)"] — dùng cho bộ lọc, lấy từ CSDL thay vì nhãn cấu hình. */

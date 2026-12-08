@@ -15,6 +15,7 @@ return [
     'tiep-nhan' => [
         'view' => [ROLE_MANAGER, ROLE_WAREHOUSE],
         'create' => [ROLE_WAREHOUSE],
+        'request' => [ROLE_WAREHOUSE],
         'assign' => [ROLE_ADMIN, ROLE_MANAGER]
     ],
     // UC07, UC08, UC09 - Kiểm tra chất lượng
@@ -30,7 +31,7 @@ return [
         'history' => [ROLE_MANAGER]
     ],
     'vi-tri-luu-tru' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE], 'create' => [ROLE_MANAGER], 'edit' => [ROLE_MANAGER], 'stop' => [ROLE_MANAGER]],
-    'gan-lo-hang' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE], 'assign' => [ROLE_WAREHOUSE]],
+    'gan-lo-hang' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE], 'assign' => [ROLE_MANAGER]],
     'dieu-chuyen' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE], 'create' => [ROLE_WAREHOUSE], 'approve' => [ROLE_MANAGER], 'execute' => [ROLE_WAREHOUSE]],
     // UC18–UC23 - Xuất kho: NV lập yêu cầu → QL kho duyệt; QL kho lập → BGĐ duyệt (G-4)
     'xuat-kho' => [
@@ -46,9 +47,9 @@ return [
     ],
     // UC27 (chốt 01/12/2026): Nhân viên kho / Quản lý kho ĐỀ XUẤT phương án; Ban giám đốc PHÊ DUYỆT; Quản lý kho THI HÀNH sau khi được duyệt.
     'kiem-ke' => [
-        'view' => [ROLE_MANAGER, ROLE_INVENTORY, ROLE_WAREHOUSE, ROLE_DIRECTOR],
+        'view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_DIRECTOR],
         'create' => [ROLE_MANAGER],
-        'record' => [ROLE_INVENTORY, ROLE_WAREHOUSE],
+        'record' => [ROLE_WAREHOUSE],
         'reconcile' => [ROLE_MANAGER],
         'handle' => [ROLE_MANAGER],                                  // trả lại/xác nhận/hủy biên bản, thi hành phương án đã duyệt
         'propose' => [ROLE_MANAGER],                                 // đề xuất phương án xử lý chênh lệch
@@ -56,7 +57,7 @@ return [
         'discrepancy' => [ROLE_MANAGER, ROLE_DIRECTOR],              // xem trang xử lý chênh lệch
     ],
     'hang-bat-thuong' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR], 'record' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY], 'scan' => [ROLE_MANAGER, ROLE_INVENTORY], 'propose' => [ROLE_MANAGER, ROLE_INVENTORY], 'handle' => [ROLE_DIRECTOR], 'execute' => [ROLE_MANAGER]],
-    'ton-kho' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_INVENTORY, ROLE_DIRECTOR]],
+    'ton-kho' => ['view' => [ROLE_MANAGER, ROLE_WAREHOUSE, ROLE_DIRECTOR]],
     // UC30 - Xem, gửi và tiếp nhận báo cáo tồn kho
     'bao-cao' => [
         'view' => [ROLE_MANAGER, ROLE_DIRECTOR],

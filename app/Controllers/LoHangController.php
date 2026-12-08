@@ -67,10 +67,6 @@ class LoHangController extends Controller
         if ($mode === 'view') {
             try {
                 $detail = LoHang::detail((string)Request::get('id'), $kho);
-                $nhom = PhamViKho::nhomHang();
-                if ($detail && $nhom !== null && !in_array($detail['loaiHangHoa'], $nhom, true)) {
-                    $detail = null;   // hàng hóa không thuộc nghiệp vụ kho của người dùng
-                }
             } catch (\Throwable $ex) {
                 $detail = null;
                 $error = $error ?: 'Không thể thực hiện tra cứu';

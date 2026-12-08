@@ -22,7 +22,10 @@ partial('components/transfer-steps', ['current' => 2]);
                 <?php endforeach; ?>
             </select>
         </div>
-        <div class="field filter-actions"><button type="submit" class="btn btn-primary">Lọc</button></div>
+        <div class="field filter-actions">
+            <button type="submit" class="btn btn-primary btn-filter-search"><?= icon('search', 16) ?> Tìm kiếm</button>
+            <a class="btn btn-filter-reset" href="<?= e(route('dieu-chuyen/create/source')) ?>" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><?= icon('repeat', 16) ?></a>
+        </div>
     </div>
 </form>
 

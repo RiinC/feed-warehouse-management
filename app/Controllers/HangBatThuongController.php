@@ -205,29 +205,48 @@ class HangBatThuongController extends Controller
         ], null);
     }
 
-    /** UC28 — Ghi nhận thủ công 1 hoặc nhiều bản ghi hàng bất thường (Rách vỡ / Hư hỏng / Hết hạn). */
+    /** UC28 — Ghi nhận thủ công 1 hoặc nhiều bản ghi hàng bất thường. */
     public function store(): void
     {
         $scope = $this->khoScope();
         try {
             $ids = HangBatThuong::createManualBatch($_POST, Auth::staffId(), $scope);
+            $bienPhapMacDinh = [
+                'Rách vỡ' => 'GhiNhanHaoHut',
+                'Hư hỏng' => 'TieuHuy',
+                'Hết hạn' => 'TieuHuy',
+                'Ẩm mốc' => 'TieuHuy',
+                'Nhiễm bẩn' => 'TieuHuy',
+                'Sai quy cách' => 'HaCapChatLuong',
+                'Côn trùng' => 'TieuHuy',
+            ];
             foreach ($ids as $ma) {
                 $hbt = HangBatThuong::find($ma);
                 if ($hbt) {
-                    $this->notifyWarehouseManager(
-                        (string)$hbt['maKho'],
-                        'Ghi nhận hàng bất thường mới',
-                        'Bản ghi ' . $ma . ' (' . $hbt['loaiBatThuong'] . ' · ' . $hbt['tenHangHoa'] . ') cần lập phương án xử lý.',
+                    $loai = (string)$hbt['loaiBatThuong'];
+                    if (!isset($bienPhapMacDinh[$loai])) {
+                        throw new \RuntimeException('Chưa có phương án mặc định cho loại bất thường "' . $loai . '".');
+                    }
+                    $bienPhap = $bienPhapMacDinh[$loai];
+                    $maPhuongAn = PhuongAnXuLy::propose([
+                        'maHangBatThuong' => $ma,
+                        'bienPhapXuLy' => $bienPhap,
+                        'moTa' => 'Tự động đề xuất theo loại bất thường: ' . $loai,
+                    ], Auth::staffId(), $scope);
+                    $this->notifyDirector(
+                        'Có phương án xử lý hàng bất thường chờ duyệt',
+                        'Hệ thống đã tự tạo phương án ' . $maPhuongAn . ' (' . resolution_method_label($bienPhap)
+                            . ') cho bản ghi ' . $ma . ' (' . $loai . ' · ' . $hbt['tenHangHoa'] . ').',
                         'hang-bat-thuong/detail?ma=' . $ma,
-                        'warning'
+                        'info'
                     );
                 }
             }
             if (count($ids) === 1) {
-                $this->flash('success', 'Đã ghi nhận bản ghi hàng bất thường ' . $ids[0] . '.');
+                $this->flash('success', 'Đã ghi nhận bản ghi hàng bất thường ' . $ids[0] . ' và tự động tạo phương án chờ Ban giám đốc duyệt.');
                 redirect('hang-bat-thuong/detail?ma=' . rawurlencode($ids[0]));
             }
-            $this->flash('success', 'Đã ghi nhận ' . count($ids) . ' bản ghi hàng bất thường: ' . implode(', ', $ids) . '.');
+            $this->flash('success', 'Đã ghi nhận ' . count($ids) . ' bản ghi hàng bất thường và tự động tạo các phương án chờ Ban giám đốc duyệt: ' . implode(', ', $ids) . '.');
             redirect('hang-bat-thuong');
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());

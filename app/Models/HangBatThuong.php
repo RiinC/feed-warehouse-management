@@ -4,7 +4,7 @@ namespace App\Models;
 use Core\Model;
 
 /**
- * UC28 — Hàng bất thường (HangBatThuong): rách vỡ, hư hỏng, hết hạn.
+ * UC28 — Hàng bất thường (HangBatThuong), gồm các nhóm lỗi chất lượng và bao bì.
  *
  * Nguồn phát sinh theo quy trình: UC09 (hàng không đạt khi nhập), UC27 (chênh lệch kiểm kê)
  * và các lô sắp/đã hết hạn. Trong hệ thống hiện tại phần "lô hết hạn" được quét theo yêu cầu
@@ -13,7 +13,7 @@ use Core\Model;
  */
 class HangBatThuong extends Model
 {
-    public const LOAI = ['Rách vỡ', 'Hư hỏng', 'Hết hạn'];
+    public const LOAI = ['Rách vỡ', 'Hư hỏng', 'Hết hạn', 'Ẩm mốc', 'Nhiễm bẩn', 'Sai quy cách', 'Côn trùng'];
 
     public const TT_CACH_LY    = 'Đang cách ly';
     public const TT_DANG_XU_LY = 'Đang xử lý';
@@ -389,7 +389,7 @@ class HangBatThuong extends Model
         });
     }
 
-    /** Ghi nhận thủ công một bản ghi hàng bất thường (Rách vỡ / Hư hỏng / Hết hạn). Trả về mã HBT. */
+    /** Ghi nhận thủ công một bản ghi hàng bất thường. Trả về mã HBT. */
     public static function createManual(array $d, string $maNhanVien, ?string $scope = null): string
     {
         $ids = self::createManualBatch($d, $maNhanVien, $scope);

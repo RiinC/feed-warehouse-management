@@ -802,7 +802,7 @@ class PhieuXuatKho extends Model
             'SELECT t.maLoHang, t.maViTri, t.soLuongTon, t.soLuongDaGiu, t.soLuongCachLy,
                     (t.soLuongTon - t.soLuongCachLy) AS khaDungKg,
                     l.ngayHetHan, l.maHangHoa, l.trangThaiQC, l.trangThaiVongDoi,
-                    v.tenViTri, kv.tenKhuVuc, kv.maKho, k.tenKho
+                    v.tenViTri, kv.tenKhuVuc, kv.maKho, kv.loaiKhuVuc, k.tenKho
              FROM TonKho t
              JOIN LoHang l ON l.maLoHang = t.maLoHang
              JOIN ViTriLuuTru v ON v.maViTri = t.maViTri

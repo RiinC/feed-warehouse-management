@@ -49,6 +49,7 @@ $layGiaTri = static function (string $maTieuChi, string $thuocTinh) use ($ketQua
     return is_scalar($giaTri) ? (string)$giaTri : '';
 };
 $chonBienBanUrl = $recordUrl . '?' . http_build_query(['maLoHang' => $loHang['maLoHang'] ?? '']);
+$quayLaiUrl = $maBienBan !== '' ? $chonBienBanUrl : route('chat-luong', ['maChiTiet' => $loHang['maLoHang'] ?? '']);
 $thongTinLoHang = [
     'Mã lô hàng' => $loHang['maLoHang'] ?? '',
     'Tên lô hàng' => $loHang['tenLoHang'] ?? '',
@@ -77,10 +78,16 @@ $soBienBan = count($danhSachBienBan);
 }
 </style>
 
+<div style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+        <a href="<?= $e($quayLaiUrl) ?>" class="btn btn-ghost" title="Quay lại" aria-label="Quay lại" style="width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d0d5dd;color:#344054;border-radius:6px;text-decoration:none;font-size:16px;"><span aria-hidden="true">&larr;</span></a>
+        <?php if ($duocGhi && !$choXacNhan): ?>
+            <button type="button" id="btnQuickPass" class="btn btn-ghost" style="height:36px;padding:0 14px;border:1px solid #d0d5dd;border-radius:6px;font-size:13.5px;font-weight:600;color:#2563eb;background:#eff6ff;display:inline-flex;align-items:center;cursor:pointer;">Nhập nhanh: Đạt</button>
+        <?php endif; ?>
+</div>
+
 <div class="card">
     <div class="card-head">
         <strong>Thông tin lô hàng</strong>
-        <a href="<?= $e($indexUrl) ?>" class="btn btn-sm">Quay lại danh sách</a>
     </div>
     <div class="table-wrap">
         <table class="table" style="width:100%; table-layout:fixed;">
@@ -166,11 +173,11 @@ $soBienBan = count($danhSachBienBan);
                             <td><?= $e($bb['tenNhanVienQC']) ?></td>
                             <td><?= $e($dinhDangNgay($bb['ngayKiemDinh'])) ?></td>
                             <td><span class="badge"><?= $e($bb['ketLuan']) ?></span></td>
-                            <td><span class="badge badge-warn"><?= $e($bb['trangThai']) ?></span></td>
+                            <td><span class="badge badge-warn"><?= $e($bb['trangThai'] === 'Chờ duyệt' ? 'Chờ Quản lý kho phê duyệt' : $bb['trangThai']) ?></span></td>
                             <td class="w-actions">
                                 <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
-                                    <a href="<?= $e($linkChon) ?>" class="btn btn-sm" title="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Xem kết quả kiểm định' ?>" aria-label="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Xem kết quả kiểm định' ?>" style="<?= $e($styleIcon) ?>color:#2563eb;">
-                                        <?= $duocSuaBB ? $iconSua : $iconXem ?>
+                                    <a href="<?= $e($linkChon) ?>" class="btn btn-sm" title="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Chi tiết' ?>" aria-label="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Chi tiết' ?>" <?= $duocSuaBB ? 'style="' . $e($styleIcon) . 'color:#2563eb;"' : '' ?>>
+                                        <?= $duocSuaBB ? $iconSua : 'Chi tiết' ?>
                                     </a>
                                     <?php if ($phienBanBB !== ''): ?>
                                         <form method="POST" action="<?= $e($deleteUrl) ?>" class="js-form-xoa-bien-ban" data-ma-bien-ban="<?= $e($maBB) ?>" style="margin:0;">
@@ -209,7 +216,7 @@ $soBienBan = count($danhSachBienBan);
         <div class="filter-grid">
             <div class="field"><label>Mã biên bản</label><input type="text" value="<?= $e($maBienBan) ?>" class="uc08-fixed-field" disabled></div>
             <div class="field"><label>Thời gian kiểm định</label><input type="text" value="<?= $e($dinhDangNgay($bienBan['ngayKiemDinh'] ?? '')) ?>" class="uc08-fixed-field" disabled></div>
-            <div class="field"><label>Trạng thái biên bản</label><input type="text" value="<?= $e($bienBan['trangThai'] ?? '') ?>" class="uc08-fixed-field" disabled></div>
+            <div class="field"><label>Trạng thái biên bản</label><input type="text" value="<?= $e(($bienBan['trangThai'] ?? '') === 'Chờ duyệt' ? 'Chờ Quản lý kho phê duyệt' : ($bienBan['trangThai'] ?? '')) ?>" class="uc08-fixed-field" disabled></div>
         </div>
         <div class="table-wrap">
             <table class="table">
@@ -268,7 +275,7 @@ $soBienBan = count($danhSachBienBan);
             <input type="hidden" name="phienBan" value="<?= $e($phienBanXoa) ?>">
         </form>
     <?php endif; ?>
-    <form method="POST" action="<?= $e($recordUrl) ?>">
+    <form id="uc08-result-form" method="POST" action="<?= $e($recordUrl) ?>">
         <?= csrf_field() ?>
         <input type="hidden" name="maPhienNhap" value="<?= $e($maPhienNhap) ?>">
         <input type="hidden" name="maLoHang" value="<?= $e($loHang['maLoHang'] ?? '') ?>">
@@ -314,7 +321,7 @@ $soBienBan = count($danhSachBienBan);
                             elseif ($max !== null) $tieuChuan = '≤ ' . $max;
                             $tieuChuan = $tieuChuan !== '' ? $tieuChuan . ' ' . $donViDo : 'Không quy định ngưỡng';
                             ?>
-                            <tr>
+                            <tr class="qc-result-row" data-ten-tieu-chi="<?= $e($tc['tenTieuChi']) ?>" data-loai-do="<?= $e($donViDo) ?>" data-min="<?= $e($min ?? '') ?>" data-max="<?= $e($max ?? '') ?>">
                                 <td><?= $i + 1 ?></td>
                                 <td><strong><?= $e($tc['tenTieuChi']) ?></strong>
                                     <?php if (!empty($tc['phuongPhapKiemTra'])): ?><div class="muted"><?= $e($tc['phuongPhapKiemTra']) ?></div><?php endif; ?>
@@ -333,10 +340,10 @@ $soBienBan = count($danhSachBienBan);
                     </tbody>
                 </table>
             </div>
-            <p class="muted">Mỗi tiêu chí phải có ít nhất một giá trị đo được hoặc giá trị định tính. Bắt buộc nhập ghi chú nếu chọn Không đạt.</p>
-            <div class="filter-actions">
-                <a href="<?= $e($indexUrl) ?>" class="btn">Quay lại</a>
-                <button type="submit" name="hanhDong" value="kiemTra" class="btn btn-primary" <?= (empty($danhSachTieuChi) || $maPhienNhap === '') ? 'disabled' : '' ?>>Lưu kết quả kiểm tra</button>
+            <p class="muted">Mỗi tiêu chí phải có ít nhất một giá trị đo được hoặc giá trị định tính. Nút nhập nhanh chỉ điền giá trị gợi ý theo ngưỡng; hãy đối chiếu số đo thực tế trước khi gửi.</p>
+            <div class="sticky-footer-bar" style="display:flex;align-items:center;justify-content:flex-end;gap:10px;">
+                <a href="<?= $e($quayLaiUrl) ?>" class="btn btn-ghost" style="height:36px;padding:0 16px;border:1px solid #d0d5dd;border-radius:6px;text-decoration:none;display:inline-flex;align-items:center;color:#344054;background:#fff;">Quay lại</a>
+                <button type="submit" name="hanhDong" value="luu" class="btn btn-primary" data-confirm="Lưu kết quả kiểm tra và gửi biên bản cho Quản lý kho phê duyệt?" <?= (empty($danhSachTieuChi) || $maPhienNhap === '') ? 'disabled' : '' ?>>Lưu và gửi quản lý duyệt</button>
             </div>
         </div>
     </form>
@@ -399,4 +406,40 @@ document.querySelectorAll('.js-form-xoa-bien-ban').forEach(function (form) {
         form.dataset.dangXuLy = '1';
     });
 });
+var btnQuickPass = document.getElementById('btnQuickPass');
+if (btnQuickPass) {
+    btnQuickPass.addEventListener('click', function () {
+        document.querySelectorAll('.qc-result-row').forEach(function (row) {
+            var minRaw = row.dataset.min || '';
+            var maxRaw = row.dataset.max || '';
+            var min = minRaw === '' ? null : Number(minRaw);
+            var max = maxRaw === '' ? null : Number(maxRaw);
+            var qualitative = (row.dataset.loaiDo || '').toLowerCase() === 'dinh_tinh';
+            var measured = row.querySelector('input[name$="[giaTriDoDuoc]"]');
+            var textValue = row.querySelector('input[name$="[giaTriDinhTinh]"]');
+            var result = row.querySelector('select[name$="[danhGia]"]');
+            if (result) {
+                result.value = 'Đạt';
+                result.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (qualitative) {
+                if (measured) measured.value = '';
+                if (textValue) {
+                    var name = (row.dataset.tenTieuChi || '').toLowerCase();
+                    if (name.includes('màu')) textValue.value = 'Màu sắc bình thường';
+                    else if (name.includes('mùi') || name.includes('mốc')) textValue.value = 'Không có mùi lạ, không mốc';
+                    else if (name.includes('bao bì') || name.includes('nguyên vẹn')) textValue.value = 'Bao bì nguyên vẹn';
+                    else if (name.includes('đồng đều')) textValue.value = 'Đồng đều theo tiêu chuẩn';
+                    else textValue.value = 'Đạt theo tiêu chuẩn';
+                }
+            } else if (measured) {
+                if (min !== null && max !== null) measured.value = String((min + max) / 2);
+                else if (min !== null) measured.value = String(min);
+                else if (max !== null) measured.value = String(max);
+                else measured.value = '0';
+                if (textValue) textValue.value = '';
+            }
+        });
+    });
+}
 </script>

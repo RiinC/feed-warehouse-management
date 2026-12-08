@@ -766,7 +766,7 @@ CREATE TABLE IF NOT EXISTS `HangBatThuong` (
   `moTa` NVARCHAR(255) NULL,
   PRIMARY KEY (`maHangBatThuong`),
   CONSTRAINT `ck_HangBatThuong_1` CHECK (maHangBatThuong REGEXP '^HBT[0-9]{10}$'),
-  CONSTRAINT `ck_HangBatThuong_2` CHECK (loaiBatThuong IN ('Rách vỡ', 'Hư hỏng', 'Hết hạn')),
+  CONSTRAINT `ck_HangBatThuong_2` CHECK (loaiBatThuong IN ('Rách vỡ', 'Hư hỏng', 'Hết hạn', 'Ẩm mốc', 'Nhiễm bẩn', 'Sai quy cách', 'Côn trùng')),
   CONSTRAINT `ck_HangBatThuong_3` CHECK (soLuong > 0),
   CONSTRAINT `ck_HangBatThuong_4` CHECK (trangThai IN ('Đã ghi nhận', 'Đang cách ly', 'Đang xử lý', 'Đã xử lý', 'Đã thanh lý')),
   CONSTRAINT `ck_HangBatThuong_5` CHECK (loaiBatThuong <> 'Khác' OR (moTa IS NOT NULL AND CHAR_LENGTH(TRIM(moTa)) > 0)),

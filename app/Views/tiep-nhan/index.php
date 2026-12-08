@@ -8,8 +8,6 @@
  */
 if ($step === 'list') {
     partial('tiep-nhan/_list', get_defined_vars());
-} elseif ($step === 'confirm') {
-    partial('tiep-nhan/_confirm', get_defined_vars());
 } else {
     partial('tiep-nhan/_form', get_defined_vars());
 }

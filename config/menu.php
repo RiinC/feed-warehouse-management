@@ -25,7 +25,7 @@ return [
             ['label' => 'Lô hàng', 'icon' => 'layers', 'route' => 'lo-hang'],
             ['label' => 'Tiếp nhận hàng', 'icon' => 'inbox', 'route' => 'tiep-nhan'],
             ['label' => 'Kiểm tra chất lượng', 'icon' => 'clipboard', 'route' => 'chat-luong'],
-            ['label' => 'Gán lô hàng (phân bổ vị trí)', 'icon' => 'link', 'route' => 'gan-lo-hang'],
+            ['label' => 'Phân bổ vị trí nhập kho', 'icon' => 'link', 'route' => 'gan-lo-hang'],
             ['label' => 'Nhập kho', 'icon' => 'download', 'route' => 'nhap-kho'],
             ['label' => 'Lịch sử nhập kho', 'icon' => 'list', 'route' => 'nhap-kho/history'],
         ],

@@ -14,6 +14,8 @@
     var conLaiTxt = document.getElementById('selConLai');
     var lotMax = 0;
     var currentKho = '';
+    if (form.dataset.max) { lotMax = parseFloat(form.dataset.max) || 0; }
+    if (form.dataset.kho) { currentKho = form.dataset.kho; }
     function updateHint() {
         if (!pos) { return; }
         var o = pos.selectedOptions[0];
@@ -60,6 +62,9 @@
             filterPositions();
         });
     });
+    var preselectedLot = document.querySelector('.lot-radio:checked');
+    if (preselectedLot) { preselectedLot.dispatchEvent(new Event('change', { bubbles: true })); }
+    else if (lotMax > 0) { updateHint(); }
     if (area) { area.addEventListener('change', filterPositions); }
     if (pos) { pos.addEventListener('change', updateHint); }
     filterPositions();

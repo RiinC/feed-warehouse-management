@@ -63,8 +63,8 @@ $uncountedCount = $totalItems - $countedCount;
         <a class="btn btn-ghost" href="<?= e(route('kiem-ke')) ?>" title="Quay lại danh sách" style="width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid #d0d5dd; color: #344054; border-radius: 6px; text-decoration: none; font-size: 16px;">
             <span aria-hidden="true" style="line-height: 1;">&larr;</span>
         </a>
-        <button type="button" class="btn btn-ghost" id="btnFillBook" style="height: 36px; padding: 0 14px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #2563eb; background: #eff6ff; display: inline-flex; align-items: center; cursor: pointer;">
-            Tự động điền
+        <button type="button" class="btn btn-ghost" id="btnFillBook" title="Điền số sổ vào các ô trống; kiểm tra và chỉnh theo số thực tế" style="height: 36px; padding: 0 14px; border: 1px solid #d0d5dd; border-radius: 6px; font-size: 13.5px; font-weight: 600; color: #2563eb; background: #eff6ff; display: inline-flex; align-items: center; cursor: pointer;">
+            Nhập nhanh theo sổ
         </button>
         <button type="button" class="btn btn-primary" onclick="submitForApproval()" style="height: 36px; padding: 0 16px; border-radius: 6px; font-size: 13.5px; font-weight: 600; background: #2563eb; color: #ffffff; border: none; display: inline-flex; align-items: center; cursor: pointer;">
             Gửi duyệt
@@ -98,6 +98,11 @@ render_kv_pair_cards(
 ?>
 
 <!-- 3. BẢNG NHẬP KẾT QUẢ KIỂM ĐẾM -->
+<?php if (($bb['trangThai'] ?? '') === 'Từ chối'): ?>
+    <div class="alert alert-warning">
+        Biên bản đã được trả lại. Hãy kiểm đếm thực tế lại các lô; số liệu sổ sách đã lấy theo tồn hiện tại.
+    </div>
+<?php endif; ?>
 <form id="countingForm" method="post" action="<?= e(route('kiem-ke/submit')) ?>">
     <?= csrf_field() ?>
     <input type="hidden" name="ma" value="<?= e($bb['maBienBanKiemKe']) ?>">
@@ -142,7 +147,7 @@ $canReportHbt = can('hang-bat-thuong', 'record');
                         $soSach = (float)($daKiem ? $item['soLuongSoSach'] : $item['soLuongSoSachHienTai']);
                         $thucTe = $daKiem ? (float)$item['soLuongThucTe'] : null;
                         $diff = $daKiem ? (float)$item['chenhLech'] : null;
-                        $valInput = $daKiem ? (string)(int)round($thucTe) : '';
+                        $valInput = ($bb['trangThai'] ?? '') === 'Từ chối' ? '' : ($daKiem ? (string)(int)round($thucTe) : '');
                         $dvt = $item['donViTinhChuan'] ?? 'kg';
                     ?>
                         <tr class="count-row" style="border-bottom: 1px solid #f1f5f9;" data-row-idx="<?= $idx ?>">

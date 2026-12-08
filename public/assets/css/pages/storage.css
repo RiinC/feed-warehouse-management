@@ -39,3 +39,12 @@
 .assign-lot-info b { font-size: 14px; }
 
 .table > table { min-width: 920px; }
+.inbound-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 14px; }
+.inbound-step { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.inbound-step .num { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; background: #fff; font-weight: 700; }
+.inbound-step.active { color: var(--primary); font-weight: 600; }
+.inbound-step.active .num { background: var(--primary); border-color: var(--primary); color: #fff; }
+.inbound-step.done .num { background: #dcf5ea; border-color: #bfe8d3; color: var(--success); }
+.inbound-step-line { width: 36px; height: 1px; background: var(--line); }
+.inbound-select-form > .page-actions { justify-content: flex-end; margin-top: 14px; }
+@media (max-width: 640px) { .inbound-step-line { width: 12px; } .inbound-steps { gap: 4px; } }

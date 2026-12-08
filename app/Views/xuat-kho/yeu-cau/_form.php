@@ -63,14 +63,20 @@ if (!$oldLines) {
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <small class="muted">Chỉ dùng cho loại Xuất bán.</small>
+                <small class="muted">Khách hàng / đơn hàng xuất bán.</small>
             </div>
 
+            <?php
+            $defaultDeliveryDate = (string)($old['ngayGiaoDuKien'] ?? '');
+            if ($defaultDeliveryDate === '' && !$isEdit) {
+                $defaultDeliveryDate = date('Y-m-d', strtotime('+3 days'));
+            }
+            ?>
             <div class="field" data-xk-type-field="<?= e(\App\Models\PhieuYeuCauXuatKho::TYPE_SALE) ?>">
                 <label for="ngayGiaoDuKien">Ngày giao dự kiến <span class="xk-required" data-xk-sale-required>*</span></label>
                 <input id="ngayGiaoDuKien" name="ngayGiaoDuKien" type="date"
                        min="<?= e(date('Y-m-d', strtotime('+1 day'))) ?>"
-                       value="<?= e((string)($old['ngayGiaoDuKien'] ?? '')) ?>" required>
+                       value="<?= e($defaultDeliveryDate) ?>" required>
             </div>
 
             <div class="field" data-xk-type-field="<?= e(\App\Models\PhieuYeuCauXuatKho::TYPE_SALE) ?>">
@@ -179,7 +185,7 @@ if (!$oldLines) {
                         </td>
                         <td>
                             <div class="field xk-line-field">
-                                <input type="number" step="0.001" min="0.001" name="lines[<?= (int)$i ?>][soLuong]" value="<?= e((string)($line['soLuong'] ?? '')) ?>" placeholder="0">
+                                <input type="text" inputmode="decimal" name="lines[<?= (int)$i ?>][soLuong]" value="<?= e((string)($line['soLuong'] ?? '')) ?>" placeholder="0">
                             </div>
                         </td>
                         <td class="xk-line-actions">
@@ -216,7 +222,7 @@ if (!$oldLines) {
         </td>
         <td>
             <div class="field xk-line-field">
-                <input type="number" step="0.001" min="0.001" name="lines[__INDEX__][soLuong]" value="" placeholder="0">
+                <input type="text" inputmode="decimal" name="lines[__INDEX__][soLuong]" value="" placeholder="0">
             </div>
         </td>
         <td class="xk-line-actions">
@@ -225,4 +231,4 @@ if (!$oldLines) {
     </tr>
 </template>
 
-<script src="<?= e(asset('js/xuat-kho.js')) ?>?v=20261129"></script>
+<script src="<?= e(asset('js/xuat-kho.js')) ?>?v=20261208_3"></script>

@@ -277,7 +277,8 @@ class BienBanKiemKe extends Model
             (SELECT COUNT(*) FROM KetQuaKiemKe q WHERE q.maBienBanKiemKe = ? AND ABS(q.chenhLech) > 0.000001
                 AND NOT EXISTS (SELECT 1 FROM ChenhLechKiemKe c WHERE c.maKetQuaKiemKe = q.maKetQuaKiemKe)) AS soChuaDoiChieu,
             (SELECT COUNT(*) FROM KetQuaKiemKe q JOIN ChenhLechKiemKe c ON c.maKetQuaKiemKe = q.maKetQuaKiemKe
-                WHERE q.maBienBanKiemKe = ? AND NOT EXISTS (SELECT 1 FROM PhuongAnXuLy p WHERE p.maChenhLech = c.maChenhLech)) AS soChuaDeXuat,
+                WHERE q.maBienBanKiemKe = ? AND ABS(q.chenhLech) > 0.000001
+                  AND NOT EXISTS (SELECT 1 FROM PhuongAnXuLy p WHERE p.maChenhLech = c.maChenhLech)) AS soChuaDeXuat,
             (SELECT COUNT(*) FROM KetQuaKiemKe q JOIN ChenhLechKiemKe c ON c.maKetQuaKiemKe = q.maKetQuaKiemKe
                 JOIN PhuongAnXuLy p ON p.maChenhLech = c.maChenhLech
                 WHERE q.maBienBanKiemKe = ? AND p.trangThai IN ('Từ chối', 'Đã từ chối')) AS soTuChoi,
@@ -430,9 +431,8 @@ class BienBanKiemKe extends Model
         // Chuyển loại kiểm kê về đúng mã DB
         $loai = inventory_type_code($rawLoai);
 
-        // Mặc định trưởng đoàn là người lập nếu không chọn
         if ($maTruongDoan === '') {
-            $maTruongDoan = $maNhanVienLap;
+            throw new \RuntimeException('Vui lòng chọn nhân viên kiểm kê trước khi lập biên bản.');
         }
 
         // Trường ghi chú: chuỗi tự do tối đa 255 ký tự
@@ -720,10 +720,7 @@ class BienBanKiemKe extends Model
         });
     }
 
-    /**
-     * Quản lý kho trả lại kết quả kiểm đếm cho nhân viên kiểm tra lại.
-     * Chuyển trạng thái từ 'Đang xử lý' sang 'Từ chối', giữ nguyên ngayKetThuc = NULL.
-     */
+    /** Quản lý kho trả biên bản để nhân viên kiểm đếm lại theo số tồn sổ hiện tại. */
     public static function returnResult(string $ma, string $managerId, string $lyDo = ''): void
     {
         static::transaction(function () use ($ma, $lyDo) {
@@ -736,7 +733,36 @@ class BienBanKiemKe extends Model
                 throw new \RuntimeException('Bạn chỉ được thao tác trên biên bản thuộc kho mình phụ trách.');
             }
             if ($bb['trangThai'] !== 'Đang xử lý') {
-                throw new \RuntimeException('Chỉ có thể từ chối biên bản khi đang ở trạng thái "Chờ xác nhận".');
+                throw new \RuntimeException('Chỉ có thể trả lại biên bản khi đang ở trạng thái "Chờ xác nhận".');
+            }
+
+            $phuongAnCanXuLy = static::one(
+                "SELECT p.maPhuongAn, p.trangThai
+                 FROM PhuongAnXuLy p
+                 JOIN ChenhLechKiemKe c ON c.maChenhLech = p.maChenhLech
+                 JOIN KetQuaKiemKe q ON q.maKetQuaKiemKe = c.maKetQuaKiemKe
+                 WHERE q.maBienBanKiemKe = ?
+                   AND p.trangThai IN (?, ?, ?, 'Chờ phê duyệt', 'Đã phê duyệt', 'Đã thi hành')
+                 LIMIT 1",
+                [$ma, PhuongAnXuLy::TT_CHO, PhuongAnXuLy::TT_DUYET, PhuongAnXuLy::TT_HOAN_TAT]
+            );
+            if ($phuongAnCanXuLy) {
+                throw new \RuntimeException('Hãy hủy các phương án chưa thi hành trước khi trả biên bản kiểm kê lại.');
+            }
+
+            // Giữ ảnh chụp ban đầu trong SnapshotTonKhoKiemKe; lấy tồn hiện tại làm mốc cho lần kiểm đếm lại.
+            $ketQua = static::all(
+                'SELECT q.maKetQuaKiemKe, q.maLoHang, q.maViTri, tk.soLuongTon
+                 FROM KetQuaKiemKe q
+                 LEFT JOIN TonKho tk ON tk.maLoHang = q.maLoHang AND tk.maViTri = q.maViTri
+                 WHERE q.maBienBanKiemKe = ? FOR UPDATE',
+                [$ma]
+            );
+            foreach ($ketQua as $dong) {
+                static::exec(
+                    'UPDATE KetQuaKiemKe SET soLuongSoSach = ? WHERE maKetQuaKiemKe = ?',
+                    [(float)($dong['soLuongTon'] ?? 0), $dong['maKetQuaKiemKe']]
+                );
             }
 
             static::exec(
@@ -788,10 +814,7 @@ class BienBanKiemKe extends Model
         });
     }
 
-    /**
-     * Chốt hoàn tất biên bản kiểm kê khi quản lý chấp nhận kết quả.
-     * Chuyển trạng thái từ 'Đang xử lý' sang 'Hoàn tất', cập nhật ngayKetThuc = NOW().
-     */
+    /** Chốt biên bản sau khi không còn chênh lệch chưa xử lý. */
     public static function close(string $ma): void
     {
         static::transaction(function () use ($ma) {
@@ -824,7 +847,7 @@ class BienBanKiemKe extends Model
                 ThongBao::notifyUser(
                     $bb['maNhanVienTruongDoan'],
                     'Biên bản kiểm kê ' . $ma . ' đã được hoàn thành',
-                    'Quản lý kho đã xác nhận hoàn tất kết quả kiểm đếm của biên bản ' . $ma . '.',
+                    'Biên bản ' . $ma . ' đã hoàn tất sau khi xử lý xong kết quả kiểm đếm và chênh lệch.',
                     'kiem-ke/detail?ma=' . rawurlencode($ma),
                     'success'
                 );

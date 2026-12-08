@@ -3,6 +3,8 @@ namespace App\Controllers;
 
 use App\Models\LoHang;
 use App\Models\NhapKho;
+use App\Models\NhanVien;
+use App\Models\ThongBao;
 use Core\Auth;
 use DateTime;
 use DomainException;
@@ -183,7 +185,7 @@ class NhapKhoController extends Controller
         $den = $this->thamSoUC10($_GET, 'denNgay');
         $page = $this->thamSoUC10($_GET, 'page');
         $trang = max(1, (int) filter_var($page, FILTER_VALIDATE_INT));
-        $limit = 10;
+        $limit = 6;
         $tong = 0;
         $soTrang = 1;
         $ds = [];
@@ -191,10 +193,6 @@ class NhapKhoController extends Controller
         $msg = '';
         try {
             if (!$duocLapPhieu) throw new DomainException('Bạn không có quyền lập phiếu nhập kho.');
-            $kho = LoHang::layKhoPhuTrachUC10($nv);
-            if (!$kho || !in_array($kho['loaiKho'], ['Nguyên liệu','Thành phẩm','Tổng hợp'], true)) {
-                throw new DomainException('Kho phụ trách không hoạt động hoặc không thuộc phạm vi UC10.');
-            }
             if ($ma === null || $tu === null || $den === null || ($ma !== '' && !$this->maLoHopLeUC10($ma)) || !$this->ngayHopLeUC10($tu) || !$this->ngayHopLeUC10($den)) {
                 throw new DomainException('Thông tin tra cứu không đúng định dạng.');
             }
@@ -239,6 +237,67 @@ class NhapKhoController extends Controller
             return;
         }
         $this->renderFormUC10($nv, $ma);
+    }
+
+    public function detail(): void
+    {
+        $nv = $this->quyenUC10();
+        if ($nv === null) return;
+        $ma = $this->thamSoUC10($_GET, 'maLoHang');
+        if ($ma === null || !$this->maLoHopLeUC10($ma)) {
+            $this->flash('error', 'Mã lô hàng không hợp lệ.');
+            $this->redirect('nhap-kho');
+            return;
+        }
+        try {
+            $lot = LoHang::chiTietLoHangUC10($ma, $nv);
+            if (!$lot) throw new DomainException('Lô hàng không còn chờ xác nhận nhập kho hoặc chưa được phân bổ đủ vị trí.');
+            $allocations = LoHang::pendingAllocations($ma);
+            $this->render('nhap-kho/detail', ['loHang' => $lot, 'phanBo' => $allocations], [
+                'title' => 'Chi tiết lô hàng chờ nhập kho', 'module' => 'nhap-kho',
+                'breadcrumb' => [['Nhập kho', 'nhap-kho'], ['Chi tiết lô hàng', null]],
+            ]);
+        } catch (DomainException $e) {
+            $this->flash('warning', $e->getMessage());
+            $this->redirect('nhap-kho');
+        } catch (Throwable $e) {
+            error_log('UC10 detail: ' . $e->getMessage());
+            $this->flash('error', 'Không thể tải chi tiết lô hàng.');
+            $this->redirect('nhap-kho');
+        }
+    }
+
+    /** GET nhap-kho/review — xem lại phiếu đã tiếp nhận/phân bổ trước khi xác nhận nhập kho. */
+    public function review(): void
+    {
+        $nv = $this->quyenUC10();
+        if ($nv === null) return;
+        $ma = $this->thamSoUC10($_GET, 'maLoHang');
+        if ($ma === null || !$this->maLoHopLeUC10($ma)) {
+            $this->flash('error', 'Mã lô hàng không hợp lệ.');
+            $this->redirect('nhap-kho');
+            return;
+        }
+        try {
+            $lot = LoHang::chiTietLoHangUC10($ma, $nv);
+            if (!$lot) throw new DomainException('Lô hàng không còn chờ xác nhận nhập kho hoặc chưa được phân bổ đủ vị trí.');
+            // Dùng cùng dữ liệu chuẩn bị với lúc nhập kho để trang xem lại khớp chính xác
+            // với phiếu sẽ được ghi nhận.
+            $data = NhapKho::kiemTraNhapKhoUC10($ma, $nv, (string)$lot['soLuongTiepNhan'], '');
+            $this->render('nhap-kho/review', [
+                'loHang' => $lot, 'data' => $data,
+            ], [
+                'title' => 'Xem lại và xác nhận nhập kho', 'module' => 'nhap-kho',
+                'breadcrumb' => [['Nhập kho', 'nhap-kho'], ['Xem lại phiếu', null]],
+            ]);
+        } catch (DomainException $e) {
+            $this->flash('error', $e->getMessage());
+            $this->redirect('nhap-kho/detail?maLoHang=' . rawurlencode($ma));
+        } catch (Throwable $e) {
+            error_log('UC10 review: ' . $e->getMessage());
+            $this->flash('error', 'Không thể tải thông tin xác nhận nhập kho. Vui lòng thử lại.');
+            $this->redirect('nhap-kho');
+        }
     }
 
     /** Không lấy kho, nhân viên, chứng từ, ngày hoặc hệ số từ trình duyệt. */
@@ -321,6 +380,48 @@ class NhapKhoController extends Controller
             return;
         }
         $token = $this->thamSoUC10($_POST, 'maXacNhan') ?? '';
+        // Trang xem lại phiếu chỉ gửi mã lô. Luôn dựng lại dữ liệu từ DB ngay khi
+        // xác nhận để không phụ thuộc session/tab cũ và không nhận số lượng từ trình duyệt.
+        if ($action === 'xacNhan' && $token === '') {
+            $ma = $this->thamSoUC10($_POST, 'maLoHang');
+            if ($ma === null || !$this->maLoHopLeUC10($ma)) {
+                $this->flash('error', 'Mã lô hàng không hợp lệ.');
+                $this->redirect('nhap-kho');
+                return;
+            }
+            try {
+                $lot = LoHang::chiTietLoHangUC10($ma, $nv);
+                if (!$lot) throw new DomainException('Lô hàng không còn chờ xác nhận nhập kho hoặc chưa được phân bổ đủ vị trí.');
+                $soLuong = (string)$lot['soLuongTiepNhan'];
+                $data = NhapKho::kiemTraNhapKhoUC10($ma, $nv, $soLuong, '');
+                $kq = NhapKho::lapPhieuNhapKhoUC10($ma, $nv, $soLuong, '', $data);
+                if (($kq['thanhCong'] ?? false) !== true) throw new DomainException('Không thể xác nhận nhập kho.');
+                try {
+                    $maKho = (string)($kq['maKho'] ?? '');
+                    if ($maKho !== '') {
+                        $recipients = array_merge(
+                            NhanVien::activeManagerIdsByKho($maKho, $nv),
+                            NhanVien::activeQcIdsByKho($maKho, $nv)
+                        );
+                        ThongBao::notifyUsers($recipients, 'Lô hàng đã được xác nhận nhập kho',
+                            'Lô ' . $ma . ' đã nhập kho tại kho ' . $maKho . '. Mã phiếu nhập: ' . $kq['maPhieuNhapKho'] . '.',
+                            'nhap-kho', 'success');
+                    }
+                } catch (Throwable $notifyError) {
+                    // Thông báo không làm mất kết quả nhập kho đã ghi nhận.
+                }
+                $this->flash('success', 'Xác nhận nhập kho thành công. Mã phiếu: ' . $kq['maPhieuNhapKho']);
+                $this->redirect('nhap-kho');
+            } catch (DomainException $e) {
+                $this->flash('error', $e->getMessage());
+                $this->redirect('nhap-kho/review?maLoHang=' . rawurlencode($ma));
+            } catch (Throwable $e) {
+                error_log('UC10 xác nhận nhập kho: ' . $e->getMessage());
+                $this->flash('error', 'Không thể xác nhận nhập kho. Vui lòng mở lại phiếu và thử lại.');
+                $this->redirect('nhap-kho/review?maLoHang=' . rawurlencode($ma));
+            }
+            return;
+        }
         $p = $this->layPhienUC10($token, $nv);
         if (!$p) {
             $this->flash('error', 'Phiên xác nhận không hợp lệ hoặc đã hết hạn.');
@@ -337,6 +438,20 @@ class NhapKhoController extends Controller
         try {
             $kq = NhapKho::lapPhieuNhapKhoUC10($ma, $nv, $n['soLuongNhap'], $n['ghiChu'], $p['duLieu']);
             if (($kq['thanhCong'] ?? false) !== true) throw new DomainException('Không thể lập phiếu nhập kho.');
+            try {
+                $maKho = (string)($kq['maKho'] ?? '');
+                if ($maKho !== '') {
+                    $recipients = array_merge(
+                        NhanVien::activeManagerIdsByKho($maKho, $nv),
+                        NhanVien::activeQcIdsByKho($maKho, $nv)
+                    );
+                    ThongBao::notifyUsers($recipients, 'Lô hàng đã được xác nhận nhập kho',
+                        'Lô ' . $ma . ' đã nhập kho tại kho ' . $maKho . '. Mã phiếu nhập: ' . $kq['maPhieuNhapKho'] . '.',
+                        'nhap-kho', 'success');
+                }
+            } catch (Throwable $notifyError) {
+                // Thông báo là phụ trợ; phiếu nhập đã lưu vẫn được giữ nguyên.
+            }
             $this->flash('success', 'Lập phiếu nhập kho thành công. Mã phiếu: ' . $kq['maPhieuNhapKho']);
             $this->redirect('nhap-kho');
         } catch (DomainException $e) {

@@ -39,7 +39,7 @@
             <?php endif; ?>
         </div>
         <?php if ($fefoAccepted): ?>
-            <small class="muted">Phương án FEFO đã được nhân viên kho chấp nhận trong phiên làm việc hiện tại.</small>
+            <small class="muted"><?= !empty($fefoStaged) ? 'Hàng đã được điều chuyển đến khu xuất theo FIFO.' : 'Phương án FEFO đã được chấp nhận; tiếp tục xác nhận điều chuyển hàng đến khu xuất.' ?></small>
         <?php elseif ($request['trangThai'] === \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED && $canIssue): ?>
             <form method="post" action="<?= e(route('xuat-kho/fefo/accept')) ?>" class="xk-fefo-accept-form">
                 <?= csrf_field() ?>
@@ -114,8 +114,10 @@
     <?php endforeach; ?>
 
     <div class="page-actions">
-        <?php if ($fefoAccepted && $request['trangThai'] === \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED && $canIssue && can('xuat-kho', 'issue')): ?>
+        <?php if ($fefoAccepted && !empty($fefoStaged) && $request['trangThai'] === \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED && $canIssue && can('xuat-kho', 'issue')): ?>
             <a class="btn btn-primary" href="<?= e(route('xuat-kho/phieu-xuat', ['id' => $request['maYeuCauXuat']])) ?>">Lập phiếu xuất kho</a>
+        <?php elseif ($fefoAccepted && $request['trangThai'] === \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED && $canIssue && can('xuat-kho', 'fefo')): ?>
+            <a class="btn btn-primary" href="<?= e(route('xuat-kho/fefo/transfer', ['id' => $request['maYeuCauXuat']])) ?>">Tiếp tục điều chuyển hàng</a>
         <?php else: ?>
             <span class="muted">Chưa thể lập phiếu xuất: yêu cầu chưa duyệt, đã có phiếu, hoặc tồn kho không đủ.</span>
         <?php endif; ?>
