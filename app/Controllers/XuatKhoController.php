@@ -2,6 +2,7 @@
 namespace App\Controllers;
 
 use App\Models\NhanVien;
+use App\Models\PhieuDieuChuyen;
 use App\Models\PhieuXuatKho;
 use App\Models\PhieuYeuCauXuatKho;
 use App\Models\ThongBao;
@@ -413,6 +414,7 @@ class XuatKhoController extends Controller
         $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
         $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
         $accepted = $this->acceptedFefoFor($id, $proposal);
+        $fefoStaged = $accepted !== null && !empty($accepted['staged']);
         $fefoStatus = $accepted
             ? 'Đã chấp nhận'
             : (!empty($proposal['lines']) && $proposal['canIssue'] ? 'Đã đề xuất' : 'Chưa đề xuất');
@@ -425,6 +427,7 @@ class XuatKhoController extends Controller
             'approved' => [],
             'fefoStatus' => $fefoStatus,
             'fefoAccepted' => $accepted,
+            'fefoStaged' => $fefoStaged,
         ], $this->pageConfig(
             'Đề xuất lô hàng xuất kho theo FEFO',
             [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Đề xuất lô hàng xuất kho theo FEFO', null]]
@@ -476,7 +479,71 @@ class XuatKhoController extends Controller
         ];
 
         $this->flash('success', 'Đã chấp nhận đề xuất FEFO cho yêu cầu ' . $id . '.');
-        $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
+        $this->redirect('xuat-kho/fefo/transfer?id=' . rawurlencode($id));
+    }
+
+    /** Review the automatically selected move from FEFO source bins to outbound staging. */
+    public function transferForIssue(): void
+    {
+        $id = $this->getString('id');
+        $request = $this->findRequestOrRedirect($id);
+        if (!$request) return;
+        $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
+        $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
+        $accepted = $this->acceptedFefoFor($id, $proposal);
+        if (!$accepted) {
+            $this->flash('warning', 'Hãy xác nhận lại phương án FEFO trước khi điều chuyển hàng.');
+            $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
+            return;
+        }
+        if (!empty($accepted['staged'])) {
+            $this->redirect('xuat-kho/phieu-xuat?id=' . rawurlencode($id));
+            return;
+        }
+        $this->render('xuat-kho/fefo-transfer', [
+            'request' => $request,
+            'lines' => $this->acceptedProposalLines($proposal, $accepted),
+        ], $this->pageConfig(
+            'Điều chuyển hàng hóa đến khu xuất',
+            [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['FEFO', 'xuat-kho/fefo?id=' . rawurlencode($id)], ['Điều chuyển hàng hóa', null]]
+        ));
+    }
+
+    /** Confirm automatic movement of the accepted FIFO quantities into outbound staging. */
+    public function confirmFefoTransfer(): void
+    {
+        $id = $this->postString('maYeuCauXuat');
+        $request = $this->findRequestOrRedirect($id);
+        if (!$request) return;
+        $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
+        $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
+        $accepted = $this->acceptedFefoFor($id, $proposal);
+        if (!$accepted) {
+            $this->flash('warning', 'Phương án FIFO đã thay đổi. Hãy xác nhận lại trước khi điều chuyển.');
+            $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
+            return;
+        }
+        if (!empty($accepted['staged'])) {
+            $this->redirect('xuat-kho/phieu-xuat?id=' . rawurlencode($id));
+            return;
+        }
+        try {
+            $result = PhieuDieuChuyen::moveFefoToOutbound($id, Auth::staffId(), (string)$staffKho, $accepted['allocations']);
+            $_SESSION['fefo_acceptances'][$id] = [
+                'staffId' => Auth::staffId(),
+                'allocations' => $result['allocations'],
+                'staged' => true,
+                'transferDocs' => $result['transfers'],
+                'acceptedAt' => date('Y-m-d H:i:s'),
+            ];
+            $this->flash('success', 'Đã điều chuyển hàng theo FIFO đến khu xuất hàng. Tiếp tục xác nhận lập phiếu xuất kho.');
+            $this->redirect('xuat-kho/phieu-xuat?id=' . rawurlencode($id));
+        } catch (\Throwable $ex) {
+            $this->flash('error', $ex instanceof \RuntimeException
+                ? $ex->getMessage()
+                : 'Không thể điều chuyển hàng đến khu xuất. Vui lòng kiểm tra lại FEFO và sức chứa vị trí.');
+            $this->redirect('xuat-kho/fefo/transfer?id=' . rawurlencode($id));
+        }
     }
 
     /** UC23 — Trang lập phiếu xuất; không có id thì hiện danh sách đã duyệt. */
@@ -520,18 +587,23 @@ class XuatKhoController extends Controller
 
         $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
         $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
-        if (!$this->acceptedFefoFor($id, $proposal)) {
+        $accepted = $this->acceptedFefoFor($id, $proposal);
+        if (!$accepted) {
             $this->flash('warning', 'Quản lý kho phải chấp nhận đề xuất FEFO trước khi lập phiếu xuất.');
             $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
             return;
         }
-        $accepted = $this->acceptedFefoFor($id, $proposal);
+        if (empty($accepted['staged'])) {
+            $this->redirect('xuat-kho/fefo/transfer?id=' . rawurlencode($id));
+            return;
+        }
         $acceptedLines = $this->acceptedProposalLines($proposal, $accepted);
 
         $this->render('xuat-kho/phieu-xuat', [
             'request'   => $request,
             'details'   => PhieuYeuCauXuatKho::details($id),
             'lines'     => $acceptedLines,
+            'fefoStaged' => true,
             'canIssue'  => $proposal['canIssue'],
             'hasSlip'   => PhieuYeuCauXuatKho::hasSlip($id),
             'approved'  => [],
@@ -570,11 +642,12 @@ class XuatKhoController extends Controller
         $staffKho = PhieuXuatKho::warehouseOfStaff(Auth::staffId());
         $proposal = PhieuXuatKho::buildProposal($id, $staffKho);
         $accepted = $this->acceptedFefoFor($id, $proposal);
-        if (!$accepted) {
+        if (!$accepted || empty($accepted['staged'])) {
             $this->flash('warning', 'Quản lý kho phải chấp nhận đề xuất FEFO hiện tại trước khi lập phiếu xuất.');
             $this->redirect('xuat-kho/fefo?id=' . rawurlencode($id));
             return;
         }
+        if (trim($reason) === '') $reason = 'Điều chuyển tự động theo FIFO đến khu xuất hàng';
         $rawAlloc = $accepted['allocations'];
         $acceptedLines = $this->acceptedProposalLines($proposal, $accepted);
 
@@ -616,6 +689,7 @@ class XuatKhoController extends Controller
             'request'   => $request,
             'details'   => PhieuYeuCauXuatKho::details($id),
             'lines'     => $acceptedLines,
+            'fefoStaged' => true,
             'canIssue'  => $proposal['canIssue'],
             'hasSlip'   => PhieuYeuCauXuatKho::hasSlip($id),
             'approved'  => [],
@@ -958,6 +1032,24 @@ class XuatKhoController extends Controller
             || !isset($accepted['allocations'])
             || !is_array($accepted['allocations'])) {
             return null;
+        }
+        if (!empty($accepted['staged'])) {
+            foreach ($proposal['lines'] as $line) {
+                $detailId = (string)$line['detail']['maChiTietYeuCauXuat'];
+                $selected = $accepted['allocations'][$detailId] ?? [];
+                if (!is_array($selected) || !$selected) return null;
+                $rows = [];
+                foreach ($line['rows'] as $row) $rows[(string)$row['allocKey']] = $row;
+                $selectedKg = 0.0;
+                foreach ($selected as $key => $qtyUnit) {
+                    $row = $rows[(string)$key] ?? null;
+                    if (!$row || (string)($row['loaiKhuVuc'] ?? '') !== 'Xuất hàng'
+                        || (float)$qtyUnit > (float)$row['availableUnit'] + 0.001) return null;
+                    $selectedKg += (float)$qtyUnit * (float)$line['coefficient'];
+                }
+                if (abs($selectedKg - (float)$line['requiredKg']) > 0.01) return null;
+            }
+            return $accepted;
         }
         $current = $this->suggestedFefoAllocations($proposal);
         if (!$current || $this->fefoFingerprint($current) !== (string)($accepted['fingerprint'] ?? '')) {

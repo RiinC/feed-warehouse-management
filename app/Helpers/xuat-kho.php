@@ -49,9 +49,10 @@ function xuat_kho_product_options(array $products, string $selected = ''): strin
 {
     $html = '';
     foreach ($products as $p) {
-        $label = $p['maHangHoa'] . ' — ' . $p['tenHangHoa']
-            . ' (' . $p['donViTinhChuan'] . ', hệ số ' . xuat_kho_number($p['heSoQuyDoi']) . ')';
+        $availableText = xuat_kho_number($p['availableKg'] ?? 0) . ' kg';
+        $label = $p['maHangHoa'] . ' — ' . $p['tenHangHoa'] . ' — Tồn: ' . $availableText;
         $html .= '<option value="' . e($p['maHangHoa']) . '"'
+            . ' data-unit="' . e((string)($p['donViTinhChuan'] ?? 'kg')) . '"'
             . ' data-coefficient="' . e((string)$p['heSoQuyDoi']) . '"'
             . ' data-available-kg="' . e((string)($p['availableKg'] ?? 0)) . '"'
             . ((string)$p['maHangHoa'] === $selected ? ' selected' : '') . '>'

@@ -56,10 +56,6 @@ render_data_table([
             && can('xuat-kho', 'fefo')) {
             $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/fefo', ['id' => $id])) . '">FEFO</a>';
         }
-        if ($status === \App\Models\PhieuYeuCauXuatKho::STATUS_APPROVED && can('xuat-kho', 'issue')) {
-            $links[] = '<a class="btn btn-sm btn-primary" href="' . e(route('xuat-kho/phieu-xuat', ['id' => $id])) . '">Lập phiếu xuất</a>';
-        }
-
         return '<span class="xk-action-buttons">' . implode('', $links) . '</span>';
     },
 ]);

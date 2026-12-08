@@ -1,6 +1,7 @@
 <?php
 /** UC09 - Xác nhận kết quả kiểm tra chất lượng */
 $danhSachLoHang = $danhSachLoHang ?? [];
+$danhSachDaXuLy = $danhSachDaXuLy ?? [];
 $maLoHang = $maLoHang ?? '';
 $tuNgay = $tuNgay ?? '';
 $denNgay = $denNgay ?? '';
@@ -31,6 +32,7 @@ $loi = $loi ?? [];
 
 $baseUrl = base_url();
 $confirmUrl = $baseUrl . '/chat-luong/confirm-result';
+$quickConfirmUrl = $baseUrl . '/chat-luong/confirm-result/quick';
 $e = static function ($value): string {
     return htmlspecialchars(is_scalar($value) ? (string)$value : '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 };
@@ -125,72 +127,84 @@ $iconTrangSau = $svg . '<path d="m9 18 6-6-6-6"/></svg>';
 <div class="alert alert-warning" style="display: block;"><?= $e($thongBao) ?></div>
 <?php endif; ?>
 
-<!-- Danh sách lô hàng: 6 cột -->
+<!-- Danh sách thống nhất các lô chờ xác nhận và lô đã ghi nhận kết quả QC -->
 <div class="card">
     <div class="card-head">
-        <strong>Danh sách lô hàng chờ xác nhận</strong>
-        <span class="muted">Tổng số: <?= (int)$tongSoLoHang ?> lô hàng</span>
+        <strong>Danh sách lô hàng nhập kho</strong>
+        <span class="muted">Tổng số: <?= (int)$tongSoDanhSach ?> lô hàng</span>
     </div>
+    <p class="muted" style="margin:0 0 12px;">Lô chờ xác nhận chỉ được duyệt khi có đúng một biên bản QC và đủ tiêu chí. Lô đã ghi nhận QC vẫn hiển thị để theo dõi các bước tiếp theo.</p>
     <div class="table-wrap">
         <table class="table">
-            <thead>
-                <tr>
-                    <th class="w-stt">STT</th>
-                    <th>Mã lô hàng</th>
-                    <th>Tên lô hàng</th>
-                    <th>Thời gian tiếp nhận</th>
-                    <th>Trạng thái chất lượng</th>
-                    <th class="w-actions">Thao tác</th>
-                </tr>
-            </thead>
+            <thead><tr>
+                <th class="w-stt">STT</th><th>Mã lô hàng</th><th>Tên hàng</th>
+                <th>Thời gian tiếp nhận</th><th>Trạng thái</th><th class="w-actions">Thao tác</th>
+            </tr></thead>
             <tbody>
-                <?php if (empty($danhSachLoHang)): ?>
-                    <tr><td colspan="6" class="empty-row">Không có lô hàng chờ xác nhận.</td></tr>
-                <?php else: ?>
-                    <?php foreach ($danhSachLoHang as $i => $lh): ?>
-                        <?php
-                        $linkChiTiet = $taoUrl(array_merge($thamSoLoc, ['maChiTiet' => $lh['maLoHang']]));
-                        $stt = ($trang - 1) * $soLuongMoiTrang + $i + 1;
-                        ?>
-                        <tr>
-                            <td><?= (int)$stt ?></td>
-                            <td><?= $e($lh['maLoHang']) ?></td>
-                            <td><?= $e($lh['tenLoHang']) ?></td>
-                            <td><?= $e($dinhDangNgay($lh['thoiGianTiepNhan'])) ?></td>
-                            <td><span class="badge badge-warn"><?= $e($lh['trangThaiChatLuong']) ?></span></td>
-                            <td class="w-actions">
-                                <a href="<?= $e($linkChiTiet) ?>" class="btn btn-sm">Chi tiết</a>
-                            </td>
-                        </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
+            <?php if (!$danhSachTongHop): ?>
+                <tr><td colspan="6" class="empty-row">Không có lô hàng phù hợp.</td></tr>
+            <?php else: foreach ($danhSachTongHop as $i => $lh): ?>
+                <?php
+                $laChoXacNhan = !empty($lh['laChoXacNhan']);
+                $linkChiTiet = $laChoXacNhan
+                    ? $taoUrl(array_merge($thamSoLoc, ['maChiTiet' => $lh['maLoHang']]))
+                    : $baseUrl . '/lo-hang?mode=view&id=' . rawurlencode((string)$lh['maLoHang']);
+                $soBienBanChoDuyet = (int)($lh['soBienBanChoDuyet'] ?? 0);
+                $soDaKiemTra = (int)($lh['soTieuChiDaKiemTra'] ?? 0);
+                $soCanKiemTra = (int)($lh['soTieuChiCanKiemTra'] ?? 0);
+                $qcHopLeDeDuyet = $soBienBanChoDuyet === 1 && $soCanKiemTra > 0 && $soDaKiemTra >= $soCanKiemTra;
+                $trangThai = (string)($lh['tinhTrangBang'] ?? '');
+                $choPhanBoViTri = !$laChoXacNhan && in_array($trangThai, ['Chờ phân bổ vị trí', 'Đã phân bổ một phần'], true);
+                $xemLaiViTriUrl = $baseUrl . '/gan-lo-hang?' . http_build_query(['q' => $lh['maLoHang']]);
+                $badgeClass = $laChoXacNhan || $trangThai === 'QC không đạt' ? 'badge-warn' : 'badge-info';
+                ?>
+                <tr>
+                    <td><?= ($trang - 1) * $soLuongMoiTrang + $i + 1 ?></td>
+                    <td><?= $e($lh['maLoHang']) ?></td>
+                    <td><?= $e($lh['tenLoHang']) ?></td>
+                    <td><?= $e($dinhDangNgay($lh['thoiGianTiepNhan'])) ?></td>
+                    <td><span class="badge <?= $badgeClass ?>"><?= $e($trangThai) ?></span>
+                        <?php if ($laChoXacNhan && !$qcHopLeDeDuyet): ?>
+                            <span class="badge badge-warn"><?php if ($soBienBanChoDuyet > 1): ?><?= $soBienBanChoDuyet ?> biên bản chờ duyệt<?php elseif ($soCanKiemTra > $soDaKiemTra): ?>Thiếu QC (<?= $soDaKiemTra ?>/<?= $soCanKiemTra ?>)<?php else: ?>QC chưa đủ tiêu chí<?php endif; ?></span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="w-actions" style="white-space: nowrap;">
+                        <a class="btn btn-sm" href="<?= $e($linkChiTiet) ?>">Chi tiết</a>
+                        <?php if ($laChoXacNhan && $qcHopLeDeDuyet): ?>
+                            <form method="POST" action="<?= $e($quickConfirmUrl) ?>" class="uc09-quick-action" style="display:inline-block;">
+                                <?= csrf_field() ?><input type="hidden" name="maLoHang" value="<?= $e($lh['maLoHang']) ?>"><input type="hidden" name="ketQuaXacNhan" value="Đạt">
+                                <button type="submit" class="btn btn-sm btn-primary" data-confirm="Xác nhận lô hàng này đạt QC và chuyển sang phân bổ vị trí?">Xác nhận</button>
+                            </form>
+                            <form method="POST" action="<?= $e($quickConfirmUrl) ?>" class="uc09-quick-action" style="display:inline-block;">
+                                <?= csrf_field() ?><input type="hidden" name="maLoHang" value="<?= $e($lh['maLoHang']) ?>"><input type="hidden" name="ketQuaXacNhan" value="Không đạt"><input type="hidden" name="lyDoKhongDat" value="">
+                                <button type="button" class="btn btn-sm uc09-reject-action">Từ chối</button>
+                            </form>
+                        <?php endif; ?>
+                        <?php if ($choPhanBoViTri && can('gan-lo-hang', 'assign')): ?>
+                            <a class="btn btn-sm btn-primary" href="<?= $e($xemLaiViTriUrl) ?>">Xác nhận</a>
+                        <?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; endif; ?>
             </tbody>
         </table>
     </div>
+    <?php if ($tongSoDanhSach > 0): ?>
+    <div class="muted" style="margin-top:10px;">Hiển thị <?= ($trang - 1) * $soLuongMoiTrang + 1 ?>–<?= min($trang * $soLuongMoiTrang, $tongSoDanhSach) ?> trong tổng số <?= (int)$tongSoDanhSach ?> lô hàng</div>
+    <?php endif; ?>
     <?php if ($tongSoTrang > 1): ?>
-    <div class="filter-actions" style="display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px;">
+    <div class="filter-actions" style="display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:6px;">
         <?php if ($trang > 1): ?>
             <a href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $trang - 1]))) ?>" class="btn btn-sm" title="Trang trước" aria-label="Trang trước"><?= $iconTrangTruoc ?></a>
-        <?php else: ?>
-            <button type="button" class="btn btn-sm" title="Trang trước" disabled><?= $iconTrangTruoc ?></button>
-        <?php endif; ?>
+        <?php else: ?><button type="button" class="btn btn-sm" disabled aria-label="Trang trước"><?= $iconTrangTruoc ?></button><?php endif; ?>
         <?php $trangBatDau = max(1, $trang - 2); $trangKetThuc = min($tongSoTrang, $trang + 2); ?>
-        <?php if ($trangBatDau > 1): ?>
-            <a class="btn btn-sm" href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => 1]))) ?>">1</a>
-            <?php if ($trangBatDau > 2): ?><span class="muted">...</span><?php endif; ?>
-        <?php endif; ?>
+        <?php if ($trangBatDau > 1): ?><a class="btn btn-sm" href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => 1]))) ?>">1</a><?php if ($trangBatDau > 2): ?><span class="muted">…</span><?php endif; ?><?php endif; ?>
         <?php for ($p = $trangBatDau; $p <= $trangKetThuc; $p++): ?>
-            <a href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $p]))) ?>" class="btn btn-sm <?= $p === $trang ? 'btn-primary' : '' ?>" <?= $p === $trang ? 'aria-current="page"' : '' ?>><?= (int)$p ?></a>
+            <a href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $p]))) ?>" class="btn btn-sm <?= $p === $trang ? 'btn-primary' : '' ?>" <?= $p === $trang ? 'aria-current="page"' : '' ?>><?= $p ?></a>
         <?php endfor; ?>
-        <?php if ($trangKetThuc < $tongSoTrang): ?>
-            <?php if ($trangKetThuc < $tongSoTrang - 1): ?><span class="muted">...</span><?php endif; ?>
-            <a class="btn btn-sm" href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $tongSoTrang]))) ?>"><?= (int)$tongSoTrang ?></a>
-        <?php endif; ?>
-        <?php if ($trang < $tongSoTrang): ?>
-            <a href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $trang + 1]))) ?>" class="btn btn-sm" title="Trang sau" aria-label="Trang sau"><?= $iconTrangSau ?></a>
-        <?php else: ?>
-            <button type="button" class="btn btn-sm" title="Trang sau" disabled><?= $iconTrangSau ?></button>
-        <?php endif; ?>
+        <?php if ($trangKetThuc < $tongSoTrang): ?><?php if ($trangKetThuc < $tongSoTrang - 1): ?><span class="muted">…</span><?php endif; ?><a class="btn btn-sm" href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $tongSoTrang]))) ?>"><?= $tongSoTrang ?></a><?php endif; ?>
+        <?php if ($trang < $tongSoTrang): ?><a href="<?= $e($taoUrl(array_merge($thamSoLoc, ['page' => $trang + 1]))) ?>" class="btn btn-sm" title="Trang sau" aria-label="Trang sau"><?= $iconTrangSau ?></a>
+        <?php else: ?><button type="button" class="btn btn-sm" disabled aria-label="Trang sau"><?= $iconTrangSau ?></button><?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
@@ -347,7 +361,7 @@ $thongTinLoHang = [
     <form method="POST" action="<?= $e($confirmUrl) ?>" id="form-xac-nhan-cuoi-uc09">
         <?= csrf_field() ?>
         <input type="hidden" name="maXacNhan" value="<?= $e($maXacNhan) ?>">
-        <div class="filter-actions"><button type="submit" name="hanhDong" value="huy" class="btn">Hủy</button><button type="submit" name="hanhDong" value="xacNhan" class="btn btn-primary" <?= ($maXacNhan === '' || !$coTheXacNhan) ? 'disabled' : '' ?>>Xác nhận</button></div>
+        <div class="filter-actions"><button type="submit" name="hanhDong" value="huy" class="btn">Hủy</button><button type="submit" name="hanhDong" value="xacNhan" class="btn btn-primary" data-confirm="Bạn chắc chắn muốn xác nhận kết quả kiểm tra này?" <?= ($maXacNhan === '' || !$coTheXacNhan) ? 'disabled' : '' ?>>Xác nhận</button></div>
     </form>
 </div>
 <?php endif; ?>
@@ -356,6 +370,27 @@ $thongTinLoHang = [
 
 <script>
 (function () {
+    document.querySelectorAll('.uc09-reject-action').forEach(function (button) {
+        button.addEventListener('click', function () {
+            const form = button.form;
+            window.fwModal.prompt({
+                title: 'Từ chối lô hàng', tone: 'danger', message: 'Nhập lý do từ chối kết quả QC.',
+                label: 'Lý do', placeholder: 'Nhập lý do (tối đa 200 ký tự)', required: true,
+                requiredMsg: 'Vui lòng nhập lý do từ chối.',
+                onConfirm: function (reason) {
+                    if (reason.length > 200) {
+                        window.fwModal.alert({title: 'Lý do quá dài', message: 'Lý do từ chối tối đa 200 ký tự.', tone: 'warn'});
+                        return;
+                    }
+                    form.querySelector('[name="lyDoKhongDat"]').value = reason;
+                    window.fwModal.confirm({
+                        title: 'Xác nhận từ chối', tone: 'danger', message: 'Bạn chắc chắn từ chối lô hàng này theo kết quả QC?',
+                        onConfirm: function () { form.submit(); }
+                    });
+                }
+            });
+        });
+    });
     const form = document.getElementById('form-xac-nhan-uc09');
     if (form) {
         const danhSachKetQua = form.querySelectorAll('.js-ket-qua-xac-nhan');

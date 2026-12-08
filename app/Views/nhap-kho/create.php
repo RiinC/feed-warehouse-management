@@ -103,8 +103,7 @@ $fields = [
         <div class="filter-grid uc10-top-align uc10-entry-row">
             <div class="field"><label for="soLuongNhap">Số lượng thực nhập (<?= $e($dvt) ?>) *</label><input id="soLuongNhap" name="soLuongNhap" type="number" min="0" max="<?= $e(json_encode((float)$loHang['soLuongTiepNhan'])) ?>" step="any" required value="<?= $e($soLuongNhap) ?>"><small class="muted">Tối đa <?= $e($num($loHang['soLuongTiepNhan'])) ?> <?= $e($dvt) ?>.</small></div>
         </div>
-        <div class="card-head" style="margin-top:12px"><strong>Vị trí đã phân bổ</strong>
-            <a class="btn btn-sm" href="<?= $e(route('gan-lo-hang', ['q' => $loHang['maLoHang']])) ?>">Phân bổ lô vào vị trí</a></div>
+        <div class="card-head" style="margin-top:12px"><strong>Vị trí đã phân bổ</strong></div>
         <?php if (empty($phanBo)): ?>
             <div class="alert alert-warning" style="display:block">Lô hàng chưa được phân bổ vào vị trí lưu trữ. Hãy phân bổ tại mục <strong>Gán lô hàng</strong> trước, rồi quay lại nhập kho chính thức.</div>
         <?php else: ?>

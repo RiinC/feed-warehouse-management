@@ -350,12 +350,6 @@ class ChatLuong extends Model
                 throw new DomainException('Không xác định được nhân viên có quyền xác nhận.');
             if (!in_array($nhanVien['vaiTro'], ['Quản lý kho'], true))
                 throw new DomainException('Bạn không có quyền xác nhận kết quả kiểm tra chất lượng.');
-            if ($nhanVien['vaiTro'] === 'Quản lý kho') {
-                $kho = static::one('SELECT maKho, tenKho, loaiKho FROM Kho WHERE maKho = ? FOR UPDATE', [$nhanVien['maKho']]);
-                if ($kho === null) throw new DomainException('Không xác định được kho bạn đang phụ trách.');
-                if (!in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$loHang['loaiHangHoa']), true))
-                    throw new DomainException('Lô hàng không thuộc phạm vi kho bạn quản lý.');
-            }
             $bienBan = static::one('SELECT * FROM BienBanKiemDinhChatLuong WHERE maBienBan = ? AND maLoHang = ? FOR UPDATE', [$maBienBan, $maLoHang]);
             if ($bienBan === null) throw new DomainException('Biên bản kiểm định không còn tồn tại.');
             if ($bienBan['trangThai'] !== 'Chờ duyệt') throw new DomainException('Biên bản không còn ở trạng thái chờ duyệt.');

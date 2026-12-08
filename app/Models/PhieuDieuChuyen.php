@@ -86,6 +86,198 @@ class PhieuDieuChuyen extends Model
         });
     }
 
+    /** Move manager-approved FEFO quantities into this warehouse's outbound staging area. */
+    public static function moveFefoToOutbound(string $requestId, string $staffId, string $maKho, array $rawAllocations): array
+    {
+        return static::transaction(function () use ($requestId, $staffId, $maKho, $rawAllocations) {
+            $request = PhieuYeuCauXuatKho::findForUpdate($requestId);
+            if (!$request || (string)$request['trangThai'] !== PhieuYeuCauXuatKho::STATUS_APPROVED) {
+                throw new \RuntimeException('Chỉ điều chuyển được hàng của yêu cầu đã duyệt.');
+            }
+            if ((string)($request['maKho'] ?? '') !== $maKho) {
+                throw new \RuntimeException('Yêu cầu xuất kho không thuộc kho bạn phụ trách.');
+            }
+            if (PhieuYeuCauXuatKho::hasSlip($requestId)) {
+                throw new \RuntimeException('Yêu cầu này đã có phiếu xuất kho.');
+            }
+
+            $proposal = PhieuXuatKho::buildProposal($requestId, $maKho);
+            if (empty($proposal['canIssue'])) {
+                throw new \RuntimeException('Tồn kho hoặc đề xuất FEFO đã thay đổi; hãy kiểm tra lại trước khi điều chuyển.');
+            }
+            $allocations = PhieuXuatKho::normalizeSubmitted($proposal, $rawAllocations);
+            if (PhieuXuatKho::differsFromProposal($proposal, $allocations)) {
+                throw new \RuntimeException('Phương án đã thay đổi; hãy xác nhận lại đề xuất FEFO.');
+            }
+
+            $moves = [];
+            $locations = [];
+            foreach ($proposal['lines'] as $line) {
+                $detailId = (string)$line['detail']['maChiTietYeuCauXuat'];
+                $coefficient = (float)$line['coefficient'];
+                foreach (($allocations[$detailId] ?? []) as $key => $qtyUnit) {
+                    [$maLo, $maNguon] = array_pad(explode('|', (string)$key, 2), 2, '');
+                    if ($maLo === '' || $maNguon === '') {
+                        throw new \RuntimeException('Lô hoặc vị trí nguồn trong đề xuất không hợp lệ.');
+                    }
+                    $source = null;
+                    foreach ($line['rows'] as $row) {
+                        if ((string)$row['allocKey'] === (string)$key) { $source = $row; break; }
+                    }
+                    if (!$source || (string)$source['maKho'] !== $maKho) {
+                        throw new \RuntimeException('Vị trí nguồn không thuộc kho yêu cầu.');
+                    }
+                    $locations[$maNguon] = true;
+                    $moves[] = [
+                        'detailId' => $detailId,
+                        'maLoHang' => $maLo,
+                        'maNguon' => $maNguon,
+                        'qtyUnit' => round((float)$qtyUnit, 3),
+                        'qtyKg' => round((float)$qtyUnit * $coefficient, 6),
+                        'coefficient' => $coefficient,
+                        'alreadyOutbound' => (string)($source['loaiKhuVuc'] ?? '') === 'Xuất hàng',
+                    ];
+                }
+            }
+            if (!$moves) throw new \RuntimeException('Đề xuất FEFO không có hàng để điều chuyển.');
+
+            $outboundPositions = static::all(
+                "SELECT v.maViTri, v.sucChuaToiDa
+                 FROM ViTriLuuTru v JOIN KhuVuc kv ON kv.maKhuVuc = v.maKhuVuc
+                 JOIN Kho k ON k.maKho = kv.maKho
+                 WHERE kv.maKho = ? AND kv.loaiKhuVuc = 'Xuất hàng'
+                   AND kv.trangThai = 'Đang hoạt động' AND k.trangThai = 'Đang hoạt động'
+                   AND v.trangThai NOT IN ('Đang bảo trì', 'Đã khóa')
+                 ORDER BY v.maViTri",
+                [$maKho]
+            );
+            $needsMove = count(array_filter($moves, static fn($m) => !$m['alreadyOutbound'])) > 0;
+            if ($needsMove && !$outboundPositions) {
+                // A few warehouses have no outbound staging area yet. Create one so
+                // FEFO can still finish without asking staff to choose a destination.
+                $zoneName = 'Khu tập kết xuất hàng (tự động)';
+                $suffix = 2;
+                while (static::one('SELECT 1 AS ok FROM KhuVuc WHERE maKho = ? AND tenKhuVuc = ?', [$maKho, $zoneName])) {
+                    $zoneName = 'Khu tập kết xuất hàng tự động ' . $suffix++;
+                }
+                $zoneId = KhuVuc::createInKho($maKho, $zoneName, 'Xuất hàng');
+                $outboundPositions[] = [
+                    'maViTri' => ViTriLuuTru::create([
+                        'maKhuVuc' => $zoneId,
+                        'tenViTri' => 'Sàn tập kết xuất tự động',
+                        'day' => '99', 'ke' => '00', 'tang' => '00', 'o' => '01',
+                        'sucChuaToiDa' => array_sum(array_column($moves, 'qtyKg')),
+                    ]),
+                    'sucChuaToiDa' => array_sum(array_column($moves, 'qtyKg')),
+                ];
+            }
+
+            $lockCodes = array_unique(array_merge(array_keys($locations), array_column($outboundPositions, 'maViTri')));
+            sort($lockCodes, SORT_STRING);
+            $lockedPositions = [];
+            foreach ($lockCodes as $code) $lockedPositions[$code] = ViTriLuuTru::lockForUpdate((string)$code);
+
+            $destinations = [];
+            foreach ($outboundPositions as $position) {
+                $code = (string)$position['maViTri'];
+                $locked = $lockedPositions[$code];
+                $remaining = (float)$locked['sucChuaToiDa'] - ViTriLuuTru::quantities($code)['daDung'];
+                if ($remaining > self::EPS) $destinations[$code] = ['remaining' => $remaining];
+            }
+
+            $transferRows = [];
+            $newAllocations = [];
+            foreach ($moves as $move) {
+                if ($move['alreadyOutbound']) {
+                    $key = $move['maLoHang'] . '|' . $move['maNguon'];
+                    $newAllocations[$move['detailId']][$key] = ($newAllocations[$move['detailId']][$key] ?? 0) + $move['qtyUnit'];
+                    continue;
+                }
+                $sourceStock = TonKho::lockRow($move['maLoHang'], $move['maNguon']);
+                $available = $sourceStock
+                    ? (float)$sourceStock['soLuongTon'] - (float)$sourceStock['soLuongDaGiu'] - (float)$sourceStock['soLuongCachLy']
+                    : 0.0;
+                if ($move['qtyKg'] <= 0 || $available + self::EPS < $move['qtyKg']) {
+                    throw new \RuntimeException('Tồn tại vị trí nguồn đã thay đổi; hãy tải lại đề xuất FEFO.');
+                }
+                $remainingUnit = $move['qtyUnit'];
+                foreach ($destinations as $code => &$destination) {
+                    if ($remainingUnit <= 0.000001) break;
+                    if ($code === $move['maNguon']) continue;
+                    $unitCapacity = floor((($destination['remaining'] + self::EPS) / $move['coefficient']) * 1000) / 1000;
+                    $qtyUnit = min($remainingUnit, max(0, $unitCapacity));
+                    if ($qtyUnit <= 0.000001) continue;
+                    $qtyKg = round($qtyUnit * $move['coefficient'], 6);
+                    $transferRows[] = array_merge($move, ['maDich' => $code, 'moveUnit' => $qtyUnit, 'moveKg' => $qtyKg]);
+                    $destination['remaining'] = max(0, $destination['remaining'] - $qtyKg);
+                    $remainingUnit = round($remainingUnit - $qtyUnit, 3);
+                }
+                unset($destination);
+                if ($remainingUnit > 0.001) {
+                    // Expand the staging area automatically when its configured bins
+                    // do not have enough room for this accepted FEFO proposal.
+                    $zoneId = (string)$lockedPositions[(string)$outboundPositions[0]['maViTri']]['maKhuVuc'];
+                    $targetCode = null;
+                    for ($slot = 2; $slot <= 99; $slot++) {
+                        $o = str_pad((string)$slot, 2, '0', STR_PAD_LEFT);
+                        if (!ViTriLuuTru::existsCoordinates($zoneId, '99', '00', '00', $o)) { $targetCode = $o; break; }
+                    }
+                    if ($targetCode === null) {
+                        throw new \RuntimeException('Không thể tự tạo thêm vị trí tập kết xuất hàng.');
+                    }
+                    $capacity = round($remainingUnit * $move['coefficient'], 6);
+                    $newPosition = ViTriLuuTru::create([
+                        'maKhuVuc' => $zoneId,
+                        'tenViTri' => 'Sàn tập kết xuất tự động ' . $targetCode,
+                        'day' => '99', 'ke' => '00', 'tang' => '00', 'o' => $targetCode,
+                        'sucChuaToiDa' => $capacity,
+                    ]);
+                    $qtyKg = round($remainingUnit * $move['coefficient'], 6);
+                    $transferRows[] = array_merge($move, ['maDich' => $newPosition, 'moveUnit' => $remainingUnit, 'moveKg' => $qtyKg]);
+                    $remainingUnit = 0;
+                }
+            }
+
+            foreach ($transferRows as $move) {
+                $source = TonKho::lockRow($move['maLoHang'], $move['maNguon']);
+                $destination = TonKho::lockRow($move['maLoHang'], $move['maDich']);
+                $sourceBefore = (float)($source['soLuongTon'] ?? 0);
+                $destinationBefore = (float)($destination['soLuongTon'] ?? 0);
+                $code = self::nextCode();
+                static::exec("INSERT INTO PhieuDieuChuyen
+                    (maPhieuDieuChuyen, maLoHang, maViTriNguon, maViTriDich, soLuongDuKien,
+                     soLuongThucChuyen, maNhanVienYeuCau, maNhanVienThucHien, ngayHoanTat, trangThai, lyDoDieuChuyen)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'Đã hoàn tất', ?)", [
+                    $code, $move['maLoHang'], $move['maNguon'], $move['maDich'], $move['moveKg'], $move['moveKg'],
+                    $staffId, $staffId, 'Điều chuyển tự động theo FIFO yêu cầu ' . $requestId,
+                ]);
+                TonKho::decrement($move['maLoHang'], $move['maNguon'], $move['moveKg']);
+                TonKho::increment($move['maLoHang'], $move['maDich'], $move['moveKg']);
+                $historyCodes = LichSuBienDongTonKho::nextCodes(2);
+                LichSuBienDongTonKho::record([
+                    'maBienDong' => $historyCodes[0], 'maLoHang' => $move['maLoHang'], 'maViTri' => $move['maNguon'],
+                    'loaiGiaoDich' => 'Điều chuyển đi', 'soLuongBienDong' => -$move['moveKg'],
+                    'soLuongTonTruoc' => $sourceBefore, 'soLuongTonSau' => $sourceBefore - $move['moveKg'],
+                    'maChungTuLienQuan' => $code, 'maNhanVienThucHien' => $staffId, 'ghiChu' => 'Chuyển đến khu vực Xuất hàng',
+                ]);
+                LichSuBienDongTonKho::record([
+                    'maBienDong' => $historyCodes[1], 'maLoHang' => $move['maLoHang'], 'maViTri' => $move['maDich'],
+                    'loaiGiaoDich' => 'Điều chuyển đến', 'soLuongBienDong' => $move['moveKg'],
+                    'soLuongTonTruoc' => $destinationBefore, 'soLuongTonSau' => $destinationBefore + $move['moveKg'],
+                    'maChungTuLienQuan' => $code, 'maNhanVienThucHien' => $staffId, 'ghiChu' => 'Nhận từ vị trí ' . $move['maNguon'],
+                ]);
+                $destKey = $move['maLoHang'] . '|' . $move['maDich'];
+                $newAllocations[$move['detailId']][$destKey] = ($newAllocations[$move['detailId']][$destKey] ?? 0) + $move['moveUnit'];
+                ViTriLuuTru::refreshStatus($move['maNguon']);
+                ViTriLuuTru::refreshStatus($move['maDich']);
+            }
+
+            return ['allocations' => $newAllocations, 'transfers' => array_values(array_map(static fn($m) => [
+                'maLoHang' => $m['maLoHang'], 'maNguon' => $m['maNguon'], 'maDich' => $m['maDich'], 'soLuongKg' => $m['moveKg'],
+            ], $transferRows))];
+        });
+    }
+
 
     /** @return array{0:array,1:int} $scope: [type => all|own|kho, value => ...] */
     public static function search(array $f, int $page, int $perPage, array $scope): array

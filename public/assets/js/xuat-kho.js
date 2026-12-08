@@ -10,16 +10,21 @@
         var deliveryDate = form.querySelector('[name="ngayGiaoDuKien"]');
         var orderStatus = form.querySelector('#trangThaiDonHang');
 
+        function getDefaultDeliveryDate() {
+            var d = new Date();
+            d.setDate(d.getDate() + 3);
+            return d.toISOString().slice(0, 10);
+        }
+
         function syncOrderFields() {
             if (!order) { return; }
             var selected = order.options[order.selectedIndex];
+            if (deliveryDate && !deliveryDate.value) {
+                deliveryDate.value = getDefaultDeliveryDate();
+            }
             if (!selected || !selected.value) {
-                if (deliveryDate) { deliveryDate.value = ''; }
                 if (orderStatus) { orderStatus.value = ''; }
                 return;
-            }
-            if (deliveryDate && !deliveryDate.value) {
-                deliveryDate.value = selected.getAttribute('data-ngay-giao') || '';
             }
             if (orderStatus) {
                 orderStatus.value = selected.getAttribute('data-trang-thai') || '';
@@ -28,11 +33,8 @@
 
         if (order) {
             order.addEventListener('change', function () {
-                var selected = order.options[order.selectedIndex];
-                if (deliveryDate) {
-                    deliveryDate.value = selected && selected.value
-                        ? (selected.getAttribute('data-ngay-giao') || '')
-                        : '';
+                if (deliveryDate && !deliveryDate.value) {
+                    deliveryDate.value = getDefaultDeliveryDate();
                 }
                 syncOrderFields();
             });
@@ -213,6 +215,24 @@
             body.addEventListener('change', function (event) {
                 var row = event.target.closest('tr');
                 if (!row) { return; }
+                if (event.target.matches('[name$="[maHangHoa]"]')) {
+                    var prodSelect = event.target;
+                    var prodOpt = prodSelect.options[prodSelect.selectedIndex];
+                    var unitEl = row.querySelector('[name$="[donViTinh]"]');
+                    var qtyEl = row.querySelector('[name$="[soLuong]"]');
+                    if (prodOpt && prodOpt.value) {
+                        if (unitEl) {
+                            unitEl.value = 'kg';
+                        }
+                        if (qtyEl && (!qtyEl.value || qtyEl.value === '0')) {
+                            var availKg = parseFloat(prodOpt.getAttribute('data-available-kg') || '0');
+                            var defaultQty = (Number.isFinite(availKg) && availKg > 0 && availKg < 100)
+                                ? Math.floor(availKg) || Number(availKg.toFixed(3))
+                                : 100;
+                            qtyEl.value = String(defaultQty);
+                        }
+                    }
+                }
                 updateLineAvailability(row);
                 var quantity = row.querySelector('[name$="[soLuong]"]');
                 if (quantity && event.target === quantity) {

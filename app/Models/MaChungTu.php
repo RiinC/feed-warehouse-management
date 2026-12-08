@@ -19,6 +19,7 @@ final class MaChungTu extends Model
         'ChenhLechKiemKe'      => ['maChenhLech', 'CLKK', 6],
         'PhuongAnXuLy'         => ['maPhuongAn', 'PAXL', 4],
         'PhieuDieuChinhTonKho' => ['maPhieuDieuChinh', 'PDCTK', 4],
+        'PhieuNhapKho'         => ['maPhieuNhapKho', 'PNK', 4],
         'LichSuBienDongTonKho' => ['maBienDong', 'BDTK', 6],
         'HangBatThuong'        => ['maHangBatThuong', 'HBT', 4],
     ];

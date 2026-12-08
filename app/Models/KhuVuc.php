@@ -41,7 +41,7 @@ class KhuVuc extends Model
     }
 
     /** @return array<string,array{label:string,attrs:array}> Dùng cho select phụ thuộc theo kho. */
-    public static function optionsWithKho(?string $maKho = null): array
+    public static function optionsWithKho(?string $maKho = null, ?string $loaiKhuVuc = null): array
     {
         $sql = "SELECT k.maKhuVuc, k.tenKhuVuc, k.maKho
             FROM KhuVuc k JOIN Kho kho ON kho.maKho = k.maKho
@@ -50,6 +50,10 @@ class KhuVuc extends Model
         if ($maKho !== null && $maKho !== '') {
             $sql .= " AND k.maKho = ?";
             $params[] = $maKho;
+        }
+        if ($loaiKhuVuc !== null && $loaiKhuVuc !== '') {
+            $sql .= ' AND k.loaiKhuVuc = ?';
+            $params[] = $loaiKhuVuc;
         }
         $sql .= " ORDER BY k.maKho, k.maKhuVuc";
         $out = [];

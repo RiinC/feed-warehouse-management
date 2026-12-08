@@ -5,7 +5,7 @@ $lineErr = $errors['line'] ?? [];
 <?php if (!empty($errors['_form'])): ?>
     <?php render_alert('error', $errors['_form']); ?>
 <?php endif; ?>
-<form method="post" action="<?= e(route('tiep-nhan/xac-nhan')) ?>" data-validate novalidate>
+<form method="post" action="<?= e(route('tiep-nhan/luu')) ?>" data-validate novalidate>
     <?= csrf_field() ?>
     <input type="hidden" name="chung_tu" value="<?= e($ct['soChungTu']) ?>">
 
@@ -42,8 +42,8 @@ $lineErr = $errors['line'] ?? [];
                         <td><?= e($l['maHangHoa']) ?></td>
                         <td><?= e($l['tenHangHoa']) ?></td>
                         <td><?= e($l['soLoNCC'] ?: '—') ?></td>
-                        <td class="num"><?= e(fmt_number($l['soLuongGiao'], 3)) ?> <?= e($l['donViTinh']) ?></td>
-                        <td class="num"><?= e(fmt_number($l['conLai'], 3)) ?> <?= e($l['donViTinh']) ?></td>
+                        <td class="num"><?= e(fmt_qty($l['soLuongGiao'], 3)) ?> <?= e($l['donViTinh']) ?></td>
+                        <td class="num"><?= e(fmt_qty($l['conLai'], 3)) ?> <?= e($l['donViTinh']) ?></td>
                         <td><input type="text" inputmode="decimal" name="lines[<?= (int)$id ?>][sl]" placeholder="Nhập số lượng" value="<?= e($row['sl']) ?>" aria-label="Số lượng thực nhận"></td>
                         <td><input type="date" name="lines[<?= (int)$id ?>][nsx]" value="<?= e($row['nsx']) ?>" aria-label="Ngày sản xuất"></td>
                         <td><input type="date" name="lines[<?= (int)$id ?>][hsd]" value="<?= e($row['hsd']) ?>" aria-label="Hạn sử dụng"></td>
@@ -55,7 +55,7 @@ $lineErr = $errors['line'] ?? [];
                 </tbody>
             </table>
         </div>
-        <p class="hint recv-hint">Số lượng nhập theo đơn vị trên chứng từ; hệ thống tự quy đổi ra kg để tạo lô hàng. Nếu nhà cung cấp không ghi hạn sử dụng, hạn được tính từ hạn sử dụng tiêu chuẩn của hàng hóa.</p>
+        <p class="hint recv-hint">Nhập số lượng theo đúng đơn vị trên chứng từ (ví dụ: 12 bao thì nhập 12). Hệ thống tự quy đổi ra kg để tạo lô hàng. Nếu nhà cung cấp không ghi hạn sử dụng, hạn được tính từ hạn sử dụng tiêu chuẩn của hàng hóa.</p>
     </div>
 
     <div class="card">
@@ -79,7 +79,7 @@ $lineErr = $errors['line'] ?? [];
         </div>
         <div class="modal-actions flat">
             <a class="btn btn-ghost" href="<?= e(route('tiep-nhan')) ?>">Hủy</a>
-            <button type="submit" class="btn btn-primary">Tiếp tục</button>
+            <button type="submit" class="btn btn-primary" data-confirm="Gửi thông tin tiếp nhận của chứng từ <?= e($ct['soChungTu']) ?> qua QC kiểm tra?">Gửi qua QC</button>
         </div>
     </div>
 </form>

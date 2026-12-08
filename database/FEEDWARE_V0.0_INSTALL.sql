@@ -1,7 +1,7 @@
 -- =====================================================================
 -- FEEDWARE V0.0 — FIRST STABLE RELEASE — FILE CÀI ĐẶT DUY NHẤT
 -- SINH TỰ ĐỘNG bởi database/build_install.php — KHÔNG SỬA TAY.
--- Thứ tự: schema.sql -> seed_data.sql -> thong-bao.sql -> 16 migration.
+-- Thứ tự: schema.sql -> seed_data.sql -> thong-bao.sql -> 17 migration.
 -- Cách dùng: tạo CSDL trống (hoặc để file tự tạo) rồi import MỘT file này.
 --   phpMyAdmin: chọn tab Nhập (Import) -> chọn file này -> Thực hiện.
 --   Dòng lệnh : mysql -u root --default-character-set=utf8mb4 < FEEDWARE_V0.0_INSTALL.sql
@@ -1603,13 +1603,11 @@ INSERT INTO `BienBanKiemDinhChatLuong` (`maBienBan`, `maLoHang`, `maNhanVienQC`,
   ('BBKDCL2611030004', 'LO2611030004', 'NV000018', '2026-10-20 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-20 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô consumed'),
   ('BBKDCL2611030005', 'LO2611030005', 'NV000018', '2026-10-20 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-20 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô backup'),
   ('BBKDCL2611040001', 'LO2611040001', 'NV000018', '2026-10-21 11:00:00', 'Không đạt', 'Nhiễm mốc, không đạt điều kiện nhập kho', 'NV000003', '2026-10-21 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô rejected'),
-  ('BBKDCL2611050001', 'LO2611050001', 'NV000018', '2026-10-22 11:00:00', 'Đạt', NULL, NULL, NULL, 'Chờ duyệt', NULL, 'Chưa có người duyệt'),
   ('BBKDCL2611050002', 'LO2611050002', 'NV000019', '2026-10-22 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-22 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô finishedPig'),
   ('BBKDCL2611050003', 'LO2611050003', 'NV000019', '2026-10-22 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-22 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô finishedChicken'),
   ('BBKDCL2611050004', 'LO2611050004', 'NV000020', '2026-10-22 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-22 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô semi'),
   ('BBKDCL2611050005', 'LO2611050005', 'NV000020', '2026-10-22 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-22 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô destroy'),
   ('BBKDCL2611060001', 'LO2611060001', 'NV000019', '2026-10-23 11:00:00', 'Đạt', NULL, 'NV000003', '2026-10-23 14:00:00', 'Đã duyệt', NULL, 'Kiểm định lô pendingPutaway'),
-  ('BBKDCL2611060002', 'LO2611060002', 'NV000018', '2026-10-23 11:00:00', 'Đạt', NULL, NULL, NULL, 'Chờ duyệt', NULL, 'Kiểm định lô freshRejectedQC'),
   ('BBKDCL2610050025', 'LO2610050024', 'NV000018', '2026-10-05 10:30:00', 'Đạt', NULL, 'NV000003', '2026-10-05 13:30:00', 'Đã duyệt', NULL, 'Lô hàng đạt đầy đủ tiêu chuẩn kiểm định đầu vào'),
   ('BBKDCL2610050026', 'LO2610050025', 'NV000018', '2026-10-05 10:30:00', 'Đạt', NULL, 'NV000003', '2026-10-05 13:30:00', 'Đã duyệt', NULL, 'Lô hàng đạt đầy đủ tiêu chuẩn kiểm định đầu vào'),
   ('BBKDCL2610060027', 'LO2610060026', 'NV000018', '2026-10-06 10:30:00', 'Đạt', NULL, 'NV000003', '2026-10-06 13:30:00', 'Đã duyệt', NULL, 'Lô hàng đạt đầy đủ tiêu chuẩn kiểm định đầu vào'),
@@ -1648,8 +1646,6 @@ INSERT INTO `BienBanKiemDinhChatLuong` (`maBienBan`, `maLoHang`, `maNhanVienQC`,
   ('BBKDCL2610240002', 'LO2610240002', 'NV000019', '2026-10-24 10:30:00', 'Đạt', NULL, 'NV000003', '2026-10-24 13:30:00', 'Đã duyệt', NULL, 'Chất lượng đạt chuẩn, ưu tiên xuất kho FEFO'),
   ('BBKDCL2610250001', 'LO2610250001', 'NV000018', '2026-10-25 09:30:00', 'Đạt', NULL, NULL, NULL, 'Chờ duyệt', NULL, 'Đang tiến hành đo kiểm tại phòng Lab, chờ quản lý duyệt'),
   ('BBKDCL2610240003', 'LO2610240003', 'NV000018', '2026-10-24 10:00:00', 'Không đạt', 'Độ ẩm vượt chuẩn 15.8%, phát hiện nhiễm nấm mốc Aflatoxin', 'NV000003', '2026-10-24 11:00:00', 'Đã duyệt', NULL, 'Biên bản từ chối nhận hàng, lập thủ tục trả nhà cung cấp'),
-  ('BBKDCL2611060003', 'LO2611060002', 'NV000018', '2026-10-24 09:00:00', 'Không đạt', 'Độ ẩm vượt chuẩn 15.5%, phát hiện tạp chất cơ học', NULL, NULL, 'Chờ duyệt', NULL, 'Biên bản kiểm tra lần 1 không đạt, chờ quản lý QC xem xét duyệt bác bỏ'),
-  ('BBKDCL2611060004', 'LO2611060002', 'NV000018', '2026-10-24 14:00:00', 'Đạt', NULL, 'NV000003', '2026-10-24 15:00:00', 'Chờ duyệt', NULL, 'Kiểm tra lại lần 2 mẫu phân tích độ ẩm đạt 13.5%, chờ xét nghiệm vi sinh bổ sung'),
     ('BBKDCL2607040001', 'LO2607040001', 'NV000018', '2026-07-04 10:00:00', 'Đạt', NULL, 'NV000004', '2026-07-04 11:30:00', 'Đã duyệt', NULL, 'Kiểm định đạt tiêu chuẩn LO2607040001'),
     ('BBKDCL2607040002', 'LO2607040002', 'NV000018', '2026-07-04 10:15:00', 'Đạt', NULL, 'NV000004', '2026-07-04 11:30:00', 'Đã duyệt', NULL, 'Kiểm định đạt tiêu chuẩn LO2607040002'),
     ('BBKDCL2607070003', 'LO2607070003', 'NV000018', '2026-07-07 10:00:00', 'Đạt', NULL, 'NV000004', '2026-07-07 11:30:00', 'Đã duyệt', NULL, 'Kiểm định đạt tiêu chuẩn LO2607070003'),
@@ -1711,13 +1707,11 @@ INSERT INTO `KetQuaKiemTra` (`maBienBan`, `maTieuChi`, `giaTriDoDuoc`, `giaTriDi
   ('BBKDCL2611030004', 'TC000001', 12.2, NULL, 'Đạt', 'Tiêu chí đánh giá: consumed_ok'),
   ('BBKDCL2611030005', 'TC000001', 12.5, NULL, 'Đạt', 'Tiêu chí đánh giá: backup_ok'),
   ('BBKDCL2611040001', 'TC000001', 18.2, NULL, 'Không đạt', 'Tiêu chí đánh giá: rejected_fail'),
-  ('BBKDCL2611050001', 'TC000004', NULL, 'Mẫu còn chờ đối chiếu', 'Đạt', 'Tiêu chí đánh giá: waiting_pending'),
   ('BBKDCL2611050002', 'TC000006', 97.5, NULL, 'Đạt', 'Tiêu chí đánh giá: pig_ok'),
   ('BBKDCL2611050003', 'TC000006', 92.5, NULL, 'Đạt', 'Tiêu chí đánh giá: chicken_ok'),
   ('BBKDCL2611050004', 'TC000005', NULL, 'Không có mùi lạ', 'Đạt', 'Tiêu chí đánh giá: semi_ok'),
   ('BBKDCL2611050005', 'TC000004', NULL, 'Bình thường lúc mới nhập', 'Đạt', 'Tiêu chí đánh giá: destroy_ok'),
   ('BBKDCL2611060001', 'TC000006', 95, NULL, 'Đạt', 'Tiêu chí đánh giá: pending_putaway_ok'),
-  ('BBKDCL2611060002', 'TC000005', NULL, 'Cần kiểm tra thêm', 'Đạt', 'Tiêu chí đánh giá: fresh_pending'),
   ('BBKDCL2611010002', 'TC000002', 19.1, NULL, 'Đạt', 'Chỉ có ngưỡng tối thiểu'),
   ('BBKDCL2611010002', 'TC000003', 6.2, 'Không phát hiện dấu hiệu bất thường', 'Đạt', 'Vừa định lượng vừa định tính'),
   ('BBKDCL2611020004', 'TC000005', NULL, 'Mùi mốc nặng', 'Không đạt', 'Mẫu nhiễm mốc'),
@@ -1760,8 +1754,6 @@ INSERT INTO `KetQuaKiemTra` (`maBienBan`, `maTieuChi`, `giaTriDoDuoc`, `giaTriDi
   ('BBKDCL2610240002', 'TC000001', 11.2, NULL, 'Đạt', 'Độ ẩm viên đạt 11.2%'),
   ('BBKDCL2610250001', 'TC000001', 12.8, NULL, 'Đạt', 'Độ ẩm sơ bộ 12.8%'),
   ('BBKDCL2610240003', 'TC000001', 15.8, NULL, 'Không đạt', 'Độ ẩm vượt mức tối đa 14%'),
-  ('BBKDCL2611060003', 'TC000001', 15.5, NULL, 'Không đạt', 'Độ ẩm vượt ngưỡng cho phép 14.0%'),
-  ('BBKDCL2611060004', 'TC000001', 13.5, NULL, 'Đạt', 'Kiểm tra lại đạt yêu cầu độ ẩm'),
     ('BBKDCL2607040001', 'TC000001', 12.5, NULL, 'Đạt', 'Độ ẩm tiêu chuẩn an toàn'),
     ('BBKDCL2607040001', 'TC000002', 0.8, NULL, 'Đạt', 'Tạp chất trong ngưỡng cho phép'),
     ('BBKDCL2607040002', 'TC000001', 11.8, NULL, 'Đạt', 'Độ ẩm đạt chuẩn'),
@@ -3252,7 +3244,7 @@ WHERE n.`trangThai` = 'Đang làm việc'
   AND NOT EXISTS (SELECT 1 FROM `ThongBao` t WHERE t.`maNhanVien` = n.`maNhanVien`);
 
 -- #####################################################################
--- # PHẦN: MIGRATION (01 → 16)
+-- # PHẦN: MIGRATION (01 → 17)
 -- #####################################################################
 USE `feed_wms`;
 SET NAMES utf8mb4;
@@ -3949,5 +3941,55 @@ WHERE NOT EXISTS (SELECT 1 FROM BienBanKiemKe WHERE maBienBanKiemKe = 'BBKK26120
 
 UPDATE phieugiaoncc SET maKhoNhan = 'K010001' WHERE maKhoNhan IS NULL OR maKhoNhan = '';
 UPDATE phieuyeucaunhapkho SET maKhoNhan = 'K010001' WHERE maKhoNhan IS NULL OR maKhoNhan = '';
+
+-- ---------------------------------------------------------------------
+-- [17] 20261208_17_backfill_thieu_ycnk_ncc.sql
+-- ---------------------------------------------------------------------
+-- 17: Bo sung yeu cau nhap nguon NCC cho lo da tiep nhan, QC dat va phan bo du vi tri,
+-- nhung thieu ban ghi YCNK ma PhieuNhapKho bat buoc tham chieu.
+-- Idempotent: chi tao neu lo demo LO2612080002 van thieu lien ket hoat dong.
+START TRANSACTION;
+
+SET @maYeuCauNcc = (
+    SELECT CONCAT('YCNK', DATE_FORMAT(CURDATE(), '%y%m%d'),
+        LPAD(COALESCE(MAX(CAST(RIGHT(maYeuCauNhap, 4) AS UNSIGNED)), 0) + 1, 4, '0'))
+    FROM PhieuYeuCauNhapKho
+    WHERE maYeuCauNhap LIKE CONCAT('YCNK', DATE_FORMAT(CURDATE(), '%y%m%d'), '%')
+);
+
+INSERT INTO PhieuYeuCauNhapKho
+    (maYeuCauNhap, nguonNhap, maPhieuGiao, maXuong, maKhoNhan, maNhanVienLap, ngayYeuCau, trangThai, lyDoNhap)
+SELECT @maYeuCauNcc, 'Nhà cung cấp', ptn.maPhieuGiao, NULL, kv.maKho,
+       ptn.maNhanVienTiepNhan, NOW(), 'Đang nhập kho', 'Bổ sung liên kết cho lô đã tiếp nhận và QC đạt'
+FROM LoHang lh
+JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+JOIN ViTriLuuTru vt ON vt.maViTri = ptn.maViTriTam
+JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+WHERE lh.maLoHang = 'LO2612080002'
+  AND ptn.maPhieuGiao IS NOT NULL
+  AND BINARY lh.trangThaiQC = BINARY 'Đã đạt chuẩn'
+  AND BINARY lh.trangThaiVongDoi = BINARY 'Đã tạo'
+  AND EXISTS (SELECT 1 FROM LuuKho lk WHERE lk.maLoHang = lh.maLoHang AND lk.maPhieuNhapKho IS NULL)
+  AND NOT EXISTS (
+      SELECT 1 FROM PhieuYeuCauNhapKho y
+      JOIN ChiTietYeuCauNhapKho ct ON ct.maYeuCauNhap = y.maYeuCauNhap
+      WHERE y.nguonNhap = 'Nhà cung cấp' AND y.maPhieuGiao = ptn.maPhieuGiao
+        AND BINARY y.trangThai IN (BINARY 'Chờ xử lý', BINARY 'Đang nhập kho') AND ct.maHangHoa = lh.maHangHoa
+  );
+
+INSERT INTO ChiTietYeuCauNhapKho (maYeuCauNhap, maHangHoa, soLuongYeuCau, donViTinh)
+SELECT @maYeuCauNcc, lh.maHangHoa,
+       SUM(lh.soLuongBanDau / IF(hh.donViTinhChuan = 'kg', 1, hh.heSoQuyDoi)), hh.donViTinhChuan
+FROM LoHang lh
+JOIN PhieuTiepNhan ptn ON ptn.maPhieuTiepNhan = lh.maPhieuTiepNhan
+JOIN HangHoa hh ON hh.maHangHoa = lh.maHangHoa
+JOIN ViTriLuuTru vt ON vt.maViTri = ptn.maViTriTam
+JOIN KhuVuc kv ON kv.maKhuVuc = vt.maKhuVuc
+WHERE lh.maLoHang = 'LO2612080002'
+  AND EXISTS (SELECT 1 FROM PhieuYeuCauNhapKho y WHERE y.maYeuCauNhap = @maYeuCauNcc COLLATE utf8mb4_unicode_ci)
+  AND NOT EXISTS (SELECT 1 FROM ChiTietYeuCauNhapKho ct WHERE ct.maYeuCauNhap = @maYeuCauNcc COLLATE utf8mb4_unicode_ci AND ct.maHangHoa = lh.maHangHoa)
+GROUP BY lh.maHangHoa, hh.donViTinhChuan;
+
+COMMIT;
 
 -- Hết file cài đặt FeedWare V0.0.

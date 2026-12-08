@@ -11,13 +11,31 @@ class LuuKho extends Model
 {
     private const EPS = 0.000001;
 
-    public static function record(string $maLoHang, string $maViTri, ?string $maPhieuNhapKho, float $soLuong, string $maNhanVien, string $ghiChu = ''): void
+    public static function record(string $maLoHang, string $maViTri, ?string $maPhieuNhapKho, float $soLuong, string $maNhanVien, string $ghiChu = ''): int
     {
         static::exec("INSERT INTO LuuKho
             (maLoHang, maViTri, maPhieuNhapKho, soLuongPhanBo, maNhanVienThucHien, ghiChu)
             VALUES (?, ?, ?, ?, ?, ?)", [
             $maLoHang, $maViTri, $maPhieuNhapKho, $soLuong, $maNhanVien, $ghiChu !== '' ? $ghiChu : null
         ]);
+        return (int)static::insertId();
+    }
+
+    public static function findRecord(int $id, ?string $scope): ?array
+    {
+        $sql = "SELECT lk.maLuuKho, lk.maLoHang, lk.maViTri, lk.maPhieuNhapKho, lk.soLuongPhanBo,
+                       lk.thoiDiemPhanBo, lk.ghiChu, l.ngayHetHan, hh.maHangHoa, hh.tenHangHoa,
+                       hh.donViTinhChuan, v.tenViTri, k.tenKhuVuc, kho.maKho, kho.tenKho, nv.hoTen
+                  FROM LuuKho lk JOIN LoHang l ON l.maLoHang = lk.maLoHang
+                  JOIN HangHoa hh ON hh.maHangHoa = l.maHangHoa
+                  JOIN ViTriLuuTru v ON v.maViTri = lk.maViTri
+                  JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
+                  JOIN Kho kho ON kho.maKho = k.maKho
+                  JOIN NhanVien nv ON nv.maNhanVien = lk.maNhanVienThucHien
+                 WHERE lk.maLuuKho = ?";
+        $params = [$id];
+        if ($scope !== null && $scope !== '') { $sql .= ' AND kho.maKho = ?'; $params[] = $scope; }
+        return static::one($sql, $params);
     }
 
     /**
@@ -141,9 +159,9 @@ class LuuKho extends Model
                 }
             }
 
-            self::record((string)$d['maLoHang'], (string)$d['maViTri'], $pnk, $qty, $staffId, $note !== '' ? $note : 'Gán lô vào vị trí lưu trữ');
+            $maLuuKho = self::record((string)$d['maLoHang'], (string)$d['maViTri'], $pnk, $qty, $staffId, $note !== '' ? $note : 'Gán lô vào vị trí lưu trữ');
             ViTriLuuTru::refreshStatus((string)$d['maViTri']);
-            return ['maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty, 'conLaiSau' => max(0, $state['conLai'] - $qty)];
+            return ['maLuuKho' => $maLuuKho, 'maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty, 'conLaiSau' => max(0, $state['conLai'] - $qty)];
         });
     }
 
@@ -161,9 +179,8 @@ class LuuKho extends Model
         }
         $hh = static::one('SELECT * FROM HangHoa WHERE maHangHoa = ?', [$lot['maHangHoa']]);
         $kho = static::one("SELECT maKho, loaiKho, trangThai FROM Kho WHERE maKho = ?", [$scope]);
-        if (!$hh || !$kho || $kho['trangThai'] !== 'Đang hoạt động'
-            || !in_array((string)$kho['loaiKho'], HangHoa::khoTuongThich((string)$hh['loaiHangHoa']), true)) {
-            throw new \RuntimeException('Lô hàng không thuộc kho bạn phụ trách.');
+        if (!$hh || !$kho || $kho['trangThai'] !== 'Đang hoạt động') {
+            throw new \RuntimeException('Kho nhận của lô không hoạt động hoặc thông tin hàng hóa không hợp lệ.');
         }
         $qty = (float)$d['soLuong'];
         if ($qty <= 0) {
@@ -177,7 +194,7 @@ class LuuKho extends Model
         }
         $vt = ViTriLuuTru::lockForUpdate((string)$d['maViTri']);
         if ($vt['maKho'] !== $scope) {
-            throw new \RuntimeException('Vị trí lưu trữ không thuộc kho bạn phụ trách.');
+            throw new \RuntimeException('Vị trí lưu trữ không thuộc kho nhận của lô hàng.');
         }
         if (!in_array($vt['trangThai'], ['Đang để trống', 'Đang chứa hàng'], true)) {
             throw new \RuntimeException('Vị trí không ở trạng thái sử dụng.');
@@ -196,20 +213,20 @@ class LuuKho extends Model
         }
         $note = trim((string)($d['ghiChu'] ?? ''));
         if (mb_strlen($note) > 255) { $note = mb_substr($note, 0, 255); }
-        self::record((string)$d['maLoHang'], (string)$d['maViTri'], null, $qty, $staffId, $note !== '' ? $note : 'Phân bổ vị trí trước khi nhập kho');
+        $maLuuKho = self::record((string)$d['maLoHang'], (string)$d['maViTri'], null, $qty, $staffId, $note !== '' ? $note : 'Phân bổ vị trí trước khi nhập kho');
         ViTriLuuTru::refreshStatus((string)$d['maViTri']);
-        return ['maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty,
+        return ['maLuuKho' => $maLuuKho, 'maLoHang' => $d['maLoHang'], 'maViTri' => $d['maViTri'], 'soLuong' => $qty,
                 'conLaiSau' => max(0, $con - $qty), 'choNhapKho' => true];
     }
 
     /** Hủy một dòng phân bổ CHỜ NHẬP (chưa gắn phiếu nhập) trong kho của người dùng; trả lại phần chưa phân bổ của lô. */
-    public static function cancelPending(int $maLuuKho, string $scope): array
+    public static function cancelPending(int $maLuuKho, ?string $scope): array
     {
         return static::transaction(function () use ($maLuuKho, $scope) {
             $r = static::one('SELECT lk.*, k.maKho FROM LuuKho lk
                 JOIN ViTriLuuTru v ON v.maViTri = lk.maViTri JOIN KhuVuc k ON k.maKhuVuc = v.maKhuVuc
                 WHERE lk.maLuuKho = ? FOR UPDATE', [$maLuuKho]);
-            if (!$r || $r['maKho'] !== $scope) {
+            if (!$r || ($scope !== null && $scope !== '' && $r['maKho'] !== $scope)) {
                 throw new \RuntimeException('Không tìm thấy dòng phân bổ trong kho bạn phụ trách.');
             }
             if ($r['maPhieuNhapKho'] !== null) {

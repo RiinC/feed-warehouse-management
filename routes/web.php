@@ -64,6 +64,7 @@ $router->post('chat-luong/record-result', [ChatLuongController::class, 'storeRes
 $router->post('chat-luong/delete-result', [ChatLuongController::class, 'deleteResult'], 'chat-luong', 'record');
 $router->get('chat-luong/confirm-result', [ChatLuongController::class, 'confirmResult'], 'chat-luong', 'confirm');
 $router->post('chat-luong/confirm-result', [ChatLuongController::class, 'storeConfirmResult'], 'chat-luong', 'confirm');
+$router->post('chat-luong/confirm-result/quick', [ChatLuongController::class, 'quickConfirmResult'], 'chat-luong', 'confirm');
 
 // ---- dieu-chuyen ----
 $router->get('dieu-chuyen', [DieuChuyenController::class, 'index'], 'dieu-chuyen', 'view');
@@ -86,6 +87,13 @@ $router->post('dieu-chuyen/cancel', [DieuChuyenController::class, 'cancel'], 'di
 
 // ---- gan-lo-hang ----
 $router->get('gan-lo-hang', [GanLoHangController::class, 'index'], 'gan-lo-hang', 'view');
+$router->get('gan-lo-hang/location', [GanLoHangController::class, 'location'], 'gan-lo-hang', 'assign');
+$router->post('gan-lo-hang/select', [GanLoHangController::class, 'select'], 'gan-lo-hang', 'assign');
+$router->get('gan-lo-hang/info', [GanLoHangController::class, 'info'], 'gan-lo-hang', 'assign');
+$router->post('gan-lo-hang/info', [GanLoHangController::class, 'infoSave'], 'gan-lo-hang', 'assign');
+$router->get('gan-lo-hang/confirm', [GanLoHangController::class, 'confirm'], 'gan-lo-hang', 'assign');
+$router->post('gan-lo-hang/store', [GanLoHangController::class, 'store'], 'gan-lo-hang', 'assign');
+$router->get('gan-lo-hang/detail', [GanLoHangController::class, 'detail'], 'gan-lo-hang', 'view');
 $router->post('gan-lo-hang/cancel', [GanLoHangController::class, 'cancel'], 'gan-lo-hang', 'assign');
 $router->post('gan-lo-hang/assign', [GanLoHangController::class, 'assign'], 'gan-lo-hang', 'assign');
 
@@ -135,8 +143,10 @@ $router->get('lo-hang', [LoHangController::class, 'index'], 'lo-hang', 'view');
 
 // ---- nhap-kho ----
 $router->get('nhap-kho', [NhapKhoController::class, 'index'], 'nhap-kho', 'view');
+$router->get('nhap-kho/review', [NhapKhoController::class, 'review'], 'nhap-kho', 'create');
 $router->get('nhap-kho/history', [NhapKhoController::class, 'history'], 'nhap-kho', 'history');
 $router->get('nhap-kho/create', [NhapKhoController::class, 'create'], 'nhap-kho', 'create');
+$router->get('nhap-kho/detail', [NhapKhoController::class, 'detail'], 'nhap-kho', 'view');
 $router->post('nhap-kho/create', [NhapKhoController::class, 'store'], 'nhap-kho', 'create');
 
 // ---- ca-nhan (mọi vai trò) ----
@@ -164,9 +174,11 @@ $router->post('tai-khoan/kho-lam-viec', [TaiKhoanController::class, 'chonKhoLamV
 
 // ---- tiep-nhan ----
 $router->get('tiep-nhan', [TiepNhanController::class, 'index'], 'tiep-nhan', 'view');   // danh sách + màn hình tiếp nhận (?chung_tu=...)
-$router->post('tiep-nhan/xac-nhan', [TiepNhanController::class, 'confirm'], 'tiep-nhan', 'create');   // UC06 bước xác nhận
-$router->post('tiep-nhan/luu', [TiepNhanController::class, 'store'], 'tiep-nhan', 'create');          // UC06 ghi nhận
+$router->get('tiep-nhan/chi-tiet', [TiepNhanController::class, 'detail'], 'tiep-nhan', 'view');
+$router->post('tiep-nhan/luu', [TiepNhanController::class, 'store'], 'tiep-nhan', 'create');          // xác nhận popup và ghi nhận
 $router->post('tiep-nhan/chi-dinh-kho', [TiepNhanController::class, 'designate'], 'tiep-nhan', 'assign'); // D-22 chỉ định kho nhận
+$router->get('tiep-nhan/tao-yeu-cau', [TiepNhanController::class, 'createRequest'], 'tiep-nhan', 'request');
+$router->post('tiep-nhan/tao-yeu-cau', [TiepNhanController::class, 'storeRequest'], 'tiep-nhan', 'request');
 
 // ---- ton-kho ----
 $router->get('ton-kho', [TonKhoController::class, 'index'], 'ton-kho', 'view');
@@ -197,6 +209,8 @@ $router->get('xuat-kho/yeu-cau/approve-director', [XuatKhoController::class, 'ap
 $router->post('xuat-kho/yeu-cau/approve-director/save', [XuatKhoController::class, 'saveDirectorApproval'], 'xuat-kho', 'approve-director');
 $router->get('xuat-kho/fefo', [XuatKhoController::class, 'fefo'], 'xuat-kho', 'fefo');
 $router->post('xuat-kho/fefo/accept', [XuatKhoController::class, 'acceptFefo'], 'xuat-kho', 'fefo');
+$router->get('xuat-kho/fefo/transfer', [XuatKhoController::class, 'transferForIssue'], 'xuat-kho', 'fefo');
+$router->post('xuat-kho/fefo/transfer/confirm', [XuatKhoController::class, 'confirmFefoTransfer'], 'xuat-kho', 'fefo');
 $router->get('xuat-kho/phieu-xuat', [XuatKhoController::class, 'issue'], 'xuat-kho', 'issue');
 $router->post('xuat-kho/phieu-xuat/store', [XuatKhoController::class, 'storeIssue'], 'xuat-kho', 'issue');
 $router->get('xuat-kho/phieu-xuat/approve', [XuatKhoController::class, 'approveIssue'], 'xuat-kho', 'issue-approve');
