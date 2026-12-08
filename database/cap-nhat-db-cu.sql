@@ -253,11 +253,9 @@ BEGIN
   ALTER TABLE `ChenhLechKiemKe`
     ADD CONSTRAINT `ck_ChenhLechKiemKe_4` CHECK (`nguyenNhan` IS NULL OR `nguyenNhan` IN ('Hao hụt', 'Sai sót', 'Thất thoát', 'Chưa cập nhật', 'HaoHut', 'SaiSot', 'ThatThoat', 'ChuaCapNhat'));
 
-  -- HangBatThuong (cập nhật loại bất thường và trạng thái xử lý)
-  CALL `__fw_drop_check_if_exists`('HangBatThuong', 'ck_HangBatThuong_2');
+  -- HangBatThuong (bổ sung 'Đang xử lý' khi đề xuất/duyệt phương án)
   CALL `__fw_drop_check_if_exists`('HangBatThuong', 'ck_HangBatThuong_4');
   ALTER TABLE `HangBatThuong`
-    ADD CONSTRAINT `ck_HangBatThuong_2` CHECK (`loaiBatThuong` IN ('Rách vỡ', 'Hư hỏng', 'Hết hạn', 'Ẩm mốc', 'Nhiễm bẩn', 'Sai quy cách', 'Côn trùng')),
     ADD CONSTRAINT `ck_HangBatThuong_4` CHECK (`trangThai` IN ('Đã ghi nhận', 'Đang cách ly', 'Đang xử lý', 'Đã xử lý', 'Đã thanh lý'));
 
   -- PhuongAnXuLy
