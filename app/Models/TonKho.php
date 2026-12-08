@@ -137,6 +137,13 @@ class TonKho extends Model
         if (!empty($f['hanSuDung']) && isset(self::HAN_SU_DUNG[$f['hanSuDung']])) {
             $where .= ' AND ' . self::hanSuDungSql((string)$f['hanSuDung']);
         }
+        if ((string)($f['changed'] ?? '') === '1') {
+            $where .= ' AND EXISTS (
+                SELECT 1 FROM LichSuBienDongTonKho h
+                WHERE h.maLoHang = t.maLoHang AND h.maViTri = t.maViTri
+                  AND h.thoiGianPhatSinh >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+            )';
+        }
         $conHang = (string)($f['conHang'] ?? '');
         if ($conHang === '1') {
             $where .= ' AND t.soLuongTon > 0';
@@ -148,6 +155,33 @@ class TonKho extends Model
             $where .= ' AND t.soLuongTon <= 0';
         }
         return $where;
+    }
+
+    /** Số dòng tồn có biến động trong 24 giờ gần nhất, theo bộ lọc hiện tại. */
+    public static function recentChangeCount(array $f): int
+    {
+        $f['changed'] = '1';
+        $params = [];
+        $where = self::filterSql($f, $params);
+        return (int)(static::one('SELECT COUNT(*) AS c' . self::FROM_SQL . $where, $params)['c'] ?? 0);
+    }
+
+    /** Dấu mốc thay đổi mới nhất trong 24 giờ, tôn trọng phạm vi và bộ lọc hiện tại. */
+    public static function recentChangeMarker(array $f): string
+    {
+        unset($f['changed']);
+        $params = [];
+        $where = self::filterSql($f, $params);
+        $row = static::one(
+            "SELECT CONCAT(DATE_FORMAT(bd.thoiGianPhatSinh, '%Y%m%d%H%i%s'), '-', bd.maBienDong) AS marker"
+            . self::FROM_SQL . '
+             JOIN LichSuBienDongTonKho bd ON bd.maLoHang = t.maLoHang AND bd.maViTri = t.maViTri'
+            . $where . '
+               AND bd.thoiGianPhatSinh >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+             ORDER BY bd.thoiGianPhatSinh DESC, bd.maBienDong DESC LIMIT 1',
+            $params
+        );
+        return (string)($row['marker'] ?? '');
     }
 
     /** Danh sách tồn theo (lô, vị trí) có phân trang. Trả về [các dòng, tổng số dòng]. */

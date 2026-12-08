@@ -300,6 +300,10 @@
 }
 
 /* Bảng danh sách yêu cầu xuất kho */
+.xk-requests .table {
+    width: 100%;
+}
+
 .xk-requests .w-actions {
     width: 320px;
     min-width: 320px;

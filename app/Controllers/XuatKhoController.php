@@ -198,13 +198,40 @@ class XuatKhoController extends Controller
             return;
         }
 
+        $details = PhieuYeuCauXuatKho::details($id);
+        $hasSlip = PhieuYeuCauXuatKho::hasSlip($id);
+        $status = (string)$request['trangThai'];
+        $actions = '<a class="btn btn-ghost" href="' . e(route('xuat-kho/yeu-cau')) . '" title="Quay lại" aria-label="Quay lại" style="width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;background:#fff;border:1px solid #d0d5dd;color:#344054;border-radius:6px">' . icon('arrow-left', 16) . '</a>';
+
+        if (in_array($status, [PhieuYeuCauXuatKho::STATUS_PENDING, PhieuYeuCauXuatKho::STATUS_APPROVED], true) && !$hasSlip && can('xuat-kho', 'cancel')) {
+            $actions .= '<form method="post" action="' . e(route('xuat-kho/yeu-cau/cancel')) . '" style="display:inline">'
+                . csrf_field()
+                . '<input type="hidden" name="maYeuCauXuat" value="' . e($id) . '">'
+                . '<button type="submit" class="btn btn-danger">Hủy yêu cầu</button></form>';
+        }
+        $meId = (string)(current_user()['maNhanVien'] ?? '');
+        $isAdmin = current_role() === ROLE_ADMIN;
+        if ($status === PhieuYeuCauXuatKho::STATUS_PENDING && can('xuat-kho', 'request') && ($isAdmin || (string)$request['maNhanVienLap'] === $meId)) {
+            $actions .= '<a class="btn" href="' . e(route('xuat-kho/yeu-cau/edit', ['id' => $id])) . '">Sửa yêu cầu</a>';
+        }
+        if ($status === PhieuYeuCauXuatKho::STATUS_PENDING && can('xuat-kho', 'approve')) {
+            $actions .= '<a class="btn btn-primary" href="' . e(route('xuat-kho/yeu-cau/approve', ['id' => $id])) . '">Phê duyệt</a>';
+        }
+        if ($status === PhieuYeuCauXuatKho::STATUS_APPROVED && can('xuat-kho', 'fefo')) {
+            $actions .= '<a class="btn" href="' . e(route('xuat-kho/fefo', ['id' => $id])) . '">Xem FEFO</a>';
+        }
+        if ($status === PhieuYeuCauXuatKho::STATUS_APPROVED && !$hasSlip && can('xuat-kho', 'issue')) {
+            $actions .= '<a class="btn btn-primary" href="' . e(route('xuat-kho/phieu-xuat', ['id' => $id])) . '">Lập phiếu xuất</a>';
+        }
+
         $this->render('xuat-kho/yeu-cau/detail', [
             'request' => $request,
-            'details' => PhieuYeuCauXuatKho::details($id),
-            'hasSlip' => PhieuYeuCauXuatKho::hasSlip($id),
+            'details' => $details,
+            'hasSlip' => $hasSlip,
         ], $this->pageConfig(
-            'Chi tiết yêu cầu xuất kho',
-            [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Chi tiết yêu cầu xuất kho', null]]
+            'Chi tiết ' . $id,
+            [['Yêu cầu xuất kho', 'xuat-kho/yeu-cau'], ['Chi tiết ' . $id, null]],
+            $actions
         ));
     }
 

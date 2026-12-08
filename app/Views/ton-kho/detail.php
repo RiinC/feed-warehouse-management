@@ -8,14 +8,8 @@ $khaDung   = (float)($item['soLuongKhaDung'] ?? 0);
 $conLai    = isset($item['soNgayConLai']) ? (int)$item['soNgayConLai'] : null;
 $mucHsd    = (string)($item['mucHanSuDung'] ?? '');
 
-$hsdBadgeClass = 'badge-ok';
-if ($mucHsd === 'Đã hết hạn') {
-    $hsdBadgeClass = 'badge-danger';
-} elseif ($mucHsd === 'Còn ≤ 7 ngày' || $mucHsd === 'Còn ≤ 30 ngày') {
-    $hsdBadgeClass = 'badge-warn';
-} elseif ($mucHsd === 'Còn ≤ 90 ngày') {
-    $hsdBadgeClass = 'badge-info';
-}
+$hsdBadgeClass = $mucHsd === 'Đã hết hạn' ? 'badge-danger' : 'badge-ok';
+$mucHsdLabel = $mucHsd === 'Đã hết hạn' ? 'Hết hạn' : 'Còn hạn';
 ?>
 
 <style>
@@ -82,10 +76,18 @@ if ($mucHsd === 'Đã hết hạn') {
         <h1 style="margin: 0; font-size: 22px; font-weight: 700; color: #0f172a;">
             Chi tiết tồn kho <?= e($item['maLoHang']) ?>
         </h1>
-        <span class="badge <?= $hsdBadgeClass ?>"><?= e($mucHsd) ?></span>
+        <span class="badge <?= $hsdBadgeClass ?>"><?= e($mucHsdLabel) ?></span>
     </div>
 
     <div style="display: flex; align-items: center; gap: 8px;">
+        <?php if (can('kiem-ke', 'create')): ?>
+            <a class="btn btn-primary" href="<?= e(route('kiem-ke/create', [
+                'maKho' => $item['maKho'],
+                'maKhuVuc' => $item['maKhuVuc'],
+                'maViTri' => $item['maViTri'],
+                'loaiKiemKe' => 'DotXuat',
+            ])) ?>" title="Tạo biên bản kiểm kê cho vị trí này" style="height: 36px; padding: 0 12px; display: inline-flex; align-items: center; text-decoration: none;">Kiểm kê</a>
+        <?php endif; ?>
         <!-- Nút quay lại danh sách tra cứu tồn kho (chỉ icon) -->
         <a class="btn btn-ghost" href="<?= e(route('ton-kho')) ?>" title="Quay lại tra cứu tồn kho" style="width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: #ffffff; border: 1px solid #d0d5dd; color: #344054; border-radius: 6px; text-decoration: none; font-size: 16px;">
             <?= icon('arrow-left', 16) ?>

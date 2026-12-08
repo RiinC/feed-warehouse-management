@@ -95,6 +95,8 @@ class KiemKeController extends Controller
         $rawLoai = Request::get('loaiKiemKe', 'DinhKy');
         $loaiCode = inventory_type_code($rawLoai);
         $reqNgayKetThuc = Request::get('ngayKetThuc', date('Y-m-d'));
+        $reqKhuVuc = trim((string)Request::get('maKhuVuc'));
+        $reqViTri = trim((string)Request::get('maViTri'));
 
         // Khu vực và vị trí trong kho đã chọn
         $areas = [];
@@ -108,6 +110,19 @@ class KiemKeController extends Controller
             }
 
             $locations = DanhMuc::viTriTheoKho($reqKho);
+
+            $validLocations = [];
+            foreach ($locations as $location) {
+                $validLocations[(string)$location['maViTri']] = (string)$location['maKhuVuc'];
+            }
+            if ($reqViTri !== '' && isset($validLocations[$reqViTri])) {
+                $reqKhuVuc = $validLocations[$reqViTri];
+            } else {
+                $reqViTri = '';
+                if ($reqKhuVuc !== '' && !isset($areas[$reqKhuVuc])) {
+                    $reqKhuVuc = '';
+                }
+            }
 
             // Truy vấn các lô hàng đang tồn kho thực tế trong kho đã chọn
             $scopeLots = TonKho::lotsTrongKho($reqKho);
@@ -139,6 +154,8 @@ class KiemKeController extends Controller
             'selectedKhoName'    => $selectedKhoName,
             'selectedLoai'       => $loaiCode,
             'selectedLoaiName'   => $selectedLoaiName,
+            'selectedArea'       => $reqKhuVuc,
+            'selectedLocation'   => $reqViTri,
             'selectedNgay'       => $reqNgayKetThuc,
             'displayNgay'        => date('d/m/Y', strtotime($reqNgayKetThuc)),
             'areas'              => $areas,
@@ -179,9 +196,10 @@ class KiemKeController extends Controller
 
         try {
             $maNhanVienGiaoViec = trim((string)Request::post('maNhanVienGiaoViec'));
-            if ($maNhanVienGiaoViec !== '') {
-                $_POST['maNhanVienTruongDoan'] = $maNhanVienGiaoViec;
+            if ($maNhanVienGiaoViec === '') {
+                throw new \RuntimeException('Vui lòng chọn nhân viên kiểm kê trước khi lập biên bản.');
             }
+            $_POST['maNhanVienTruongDoan'] = $maNhanVienGiaoViec;
             $ma = BienBanKiemKe::create($_POST, Auth::staffId());
 
             // Gửi thông báo đến nhân viên kho được phân công
@@ -201,6 +219,11 @@ class KiemKeController extends Controller
             $this->flash('success', 'Đã lập biên bản kiểm kê ' . $ma . ' thành công.');
             redirect('kiem-ke/detail?ma=' . rawurlencode($ma));
         } catch (\RuntimeException $ex) {
+            if (preg_match('/biên bản (BBKK[0-9]{10}) chưa hoàn tất/u', $ex->getMessage(), $match)) {
+                $this->flash('warning', 'Vị trí đang được biên bản ' . $match[1] . ' phụ trách. Hãy tiếp tục xử lý biên bản hiện có.');
+                redirect('kiem-ke/detail?ma=' . rawurlencode($match[1]));
+                return;
+            }
             $this->flash('error', $ex->getMessage());
             redirect('kiem-ke/create');
         }
@@ -456,6 +479,14 @@ class KiemKeController extends Controller
         }
 
         try {
+            $bb = BienBanKiemKe::find($ma);
+            if ($bb && $bb['trangThai'] === 'Từ chối') {
+                foreach (BienBanKiemKe::scopeItems($ma) as $idx => $item) {
+                    if (trim((string)($_POST['items'][$idx]['soLuongThucTe'] ?? '')) === '') {
+                        throw new \RuntimeException('Biên bản đã được yêu cầu kiểm kê lại. Vui lòng nhập số lượng thực tế mới cho tất cả các lô.');
+                    }
+                }
+            }
             if (!empty($_POST['items'])) {
                 $saveRes = KetQuaKiemKe::save($_POST, $ma, Auth::staffId());
                 if (!empty($saveRes['errors'])) {
@@ -467,8 +498,15 @@ class KiemKeController extends Controller
             $this->flash('success', 'Đã gửi biên bản kiểm kê ' . $ma . ' cho Quản lý kho xem xét xác nhận thành công.');
             redirect('kiem-ke');
             return;
+        } catch (\PDOException $ex) {
+            error_log('[FeedWare] Không lưu được kết quả kiểm kê: ' . $ex->getMessage());
+            $this->flash('error', config('debug') ? $ex->getMessage() : 'Không thể lưu kết quả kiểm kê lúc này. Vui lòng thử lại.');
+            redirect('kiem-ke/record-result?ma=' . rawurlencode($ma));
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
+            redirect('kiem-ke/record-result?ma=' . rawurlencode($ma));
+        } catch (\Throwable $ex) {
+            $this->flash('error', config('debug') ? $ex->getMessage() : 'Không thể lưu kết quả kiểm kê lúc này. Vui lòng thử lại.');
             redirect('kiem-ke/record-result?ma=' . rawurlencode($ma));
         }
     }
@@ -491,7 +529,7 @@ class KiemKeController extends Controller
         try {
             $lyDo = trim((string)Request::post('lyDo'));
             BienBanKiemKe::returnResult($ma, Auth::staffId(), $lyDo);
-            $this->flash('success', 'Đã từ chối biên bản kiểm kê ' . $ma . '. Nhân viên phụ trách sẽ kiểm tra và gửi lại.');
+            $this->flash('success', 'Đã trả biên bản kiểm kê ' . $ma . ' để kiểm đếm lại theo số tồn sổ hiện tại.');
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
         }
@@ -705,26 +743,46 @@ class KiemKeController extends Controller
         if (!$this->guardDiscrepancyScope($ma, (string)Request::post('maPhuongAn'))) {
             return;
         }
-        // Thi hành xong toàn bộ chênh lệch -> quay về chi tiết biên bản để Quản lý kho
-        // Từ chối / Xác nhận luôn; còn dòng chưa xử lý thì ở lại trang xử lý chênh lệch.
-        $daXuLyXong = false;
+        // Tự hoàn tất biên bản ngay khi phương án cuối cùng được thi hành.
+        $daHoanTatBienBan = false;
         try {
             $maPhieu = PhieuDieuChinhTonKho::post((string)Request::post('maPhuongAn'), Auth::staffId());
-            if ($maPhieu === null) {
-                $this->flash('success', 'Đã ghi nhận xử lý (biện pháp không làm thay đổi số lượng tồn kho).');
-            } else {
-                $this->flash('success', 'Đã thi hành, sinh phiếu điều chỉnh ' . $maPhieu . '.');
-            }
             $daXuLyXong = ((int)(BienBanKiemKe::progress($ma)['soChuaXuLy'] ?? 0)) === 0;
             if ($daXuLyXong) {
-                $this->flash('info', 'Đã xử lý xong toàn bộ chênh lệch — bạn có thể Từ chối hoặc Xác nhận biên bản.');
+                BienBanKiemKe::close($ma);
+                $daHoanTatBienBan = true;
+                $message = $maPhieu === null
+                    ? 'Đã ghi nhận xử lý và tự động hoàn tất biên bản.'
+                    : 'Đã thi hành, sinh phiếu điều chỉnh ' . $maPhieu . ' và tự động hoàn tất biên bản.';
+                $this->flash('success', $message);
+            } else {
+                $this->flash('success', $maPhieu === null
+                    ? 'Đã ghi nhận xử lý (biện pháp không làm thay đổi số lượng tồn kho).'
+                    : 'Đã thi hành, sinh phiếu điều chỉnh ' . $maPhieu . '.');
             }
         } catch (\RuntimeException $ex) {
             $this->flash('error', $ex->getMessage());
         }
-        if ($daXuLyXong) {
+        if ($daHoanTatBienBan) {
             redirect('kiem-ke/detail?ma=' . rawurlencode($ma));
             return;
+        }
+        redirect('kiem-ke/handle-discrepancy?ma=' . rawurlencode($ma));
+    }
+
+    /** UC27 — Hủy phương án đã duyệt nhưng chưa thi hành để có thể đề xuất lại. */
+    public function cancelProposal(): void
+    {
+        $ma = (string)Request::post('ma');
+        $maPhuongAn = (string)Request::post('maPhuongAn');
+        if (!$this->guardDiscrepancyScope($ma, $maPhuongAn)) {
+            return;
+        }
+        try {
+            PhuongAnXuLy::cancel($maPhuongAn, Auth::staffId(), (string)Request::post('lyDo'), can('kiem-ke', 'handle'));
+            $this->flash('success', 'Đã hủy phương án ' . $maPhuongAn . '. Bạn có thể đề xuất phương án mới.');
+        } catch (\RuntimeException $ex) {
+            $this->flash('error', $ex->getMessage());
         }
         redirect('kiem-ke/handle-discrepancy?ma=' . rawurlencode($ma));
     }

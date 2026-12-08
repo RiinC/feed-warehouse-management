@@ -169,8 +169,8 @@ $soBienBan = count($danhSachBienBan);
                             <td><span class="badge badge-warn"><?= $e($bb['trangThai']) ?></span></td>
                             <td class="w-actions">
                                 <div style="display:flex;align-items:center;justify-content:center;gap:6px;">
-                                    <a href="<?= $e($linkChon) ?>" class="btn btn-sm" title="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Xem kết quả kiểm định' ?>" aria-label="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Xem kết quả kiểm định' ?>" style="<?= $e($styleIcon) ?>color:#2563eb;">
-                                        <?= $duocSuaBB ? $iconSua : $iconXem ?>
+                                    <a href="<?= $e($linkChon) ?>" class="btn btn-sm" title="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Chi tiết' ?>" aria-label="<?= $duocSuaBB ? 'Sửa kết quả kiểm định' : 'Chi tiết' ?>" <?= $duocSuaBB ? 'style="' . $e($styleIcon) . 'color:#2563eb;"' : '' ?>>
+                                        <?= $duocSuaBB ? $iconSua : 'Chi tiết' ?>
                                     </a>
                                     <?php if ($phienBanBB !== ''): ?>
                                         <form method="POST" action="<?= $e($deleteUrl) ?>" class="js-form-xoa-bien-ban" data-ma-bien-ban="<?= $e($maBB) ?>" style="margin:0;">

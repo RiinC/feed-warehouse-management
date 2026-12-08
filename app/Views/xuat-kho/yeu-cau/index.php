@@ -20,7 +20,8 @@ render_search_form([
 $meId = (string)(current_user()['maNhanVien'] ?? '');
 $isAdmin = current_role() === ROLE_ADMIN;
 ?>
-<div class="xk-requests">
+<div class="card xk-requests">
+<div class="card-head"><h2>Danh sách yêu cầu xuất kho</h2></div>
 <?php
 render_data_table([
     'maYeuCauXuat' => [
@@ -38,7 +39,7 @@ render_data_table([
         $status = (string)$r['trangThai'];
         $id = (string)$r['maYeuCauXuat'];
 
-        $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/yeu-cau/detail', ['id' => $id])) . '">Xem chi tiết</a>';
+        $links[] = '<a class="btn btn-sm" href="' . e(route('xuat-kho/yeu-cau/detail', ['id' => $id])) . '">Chi tiết</a>';
 
         if ($status === \App\Models\PhieuYeuCauXuatKho::STATUS_PENDING
             && can('xuat-kho', 'request')
@@ -63,6 +64,5 @@ render_data_table([
     },
 ]);
 ?>
-</div>
-
 <?php render_pagination($page, $total, $per); ?>
+</div>

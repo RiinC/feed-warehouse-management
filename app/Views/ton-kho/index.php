@@ -6,16 +6,14 @@
  *   $kho, $khuVucTheoKho, $viTriList, $mucHan.
  */
 $badgeHSD = function (?string $muc): string {
-    if ($muc === 'Đã hết hạn') {
-        return 'badge badge-danger';
-    }
-    if ($muc === 'Còn ≤ 7 ngày' || $muc === 'Còn ≤ 30 ngày') {
-        return 'badge badge-warn';
-    }
-    if ($muc === 'Còn ≤ 90 ngày') {
-        return 'badge badge-info';
-    }
+    if ($muc === 'Đã hết hạn') return 'badge badge-danger';
+    if (in_array($muc, ['Còn ≤ 7 ngày', 'Còn ≤ 30 ngày'], true)) return 'badge badge-warn';
     return 'badge badge-ok';
+};
+$labelHSD = static function (?string $muc): string {
+    if ($muc === 'Đã hết hạn') return 'Hết hạn';
+    if (in_array($muc, ['Còn ≤ 7 ngày', 'Còn ≤ 30 ngày', 'Còn ≤ 90 ngày'], true)) return (string)$muc;
+    return 'Còn hạn';
 };
 
 $baseFilterParams = array_filter([
@@ -28,6 +26,7 @@ $baseFilterParams = array_filter([
     'tuNgay'      => $f['tuNgay'] ?? '',
     'denNgay'     => $f['denNgay'] ?? '',
     'conHang'     => $f['conHang'] ?? '',
+    'changed'     => $f['changed'] ?? '',
 ], static fn($v) => $v !== '' && $v !== null);
 
 // Bộ lọc nâng cao (khoảng hạn sử dụng, Trạng thái tồn) mở sẵn khi đang có giá trị.
@@ -119,6 +118,25 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
     background: #eff6ff;
     border-color: #2563eb;
     color: #2563eb;
+}
+.tk-recent-change {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 12px;
+    border: 1px solid #f5d98b;
+    border-radius: 7px;
+    background: #fff7d6;
+    color: #8a5a00;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.tk-recent-change:hover,
+.tk-recent-change.active {
+    background: #ffefb0;
+    border-color: #e9c45f;
 }
 
 /* Bộ lọc nâng cao: ẩn mặc định, bấm nút icon cái lọc để mở */
@@ -215,6 +233,9 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
     <?php if (!empty($f['maHangHoa'])): ?>
         <input type="hidden" name="maHangHoa" value="<?= e($f['maHangHoa']) ?>">
     <?php endif; ?>
+    <?php if (($f['changed'] ?? '') === '1'): ?>
+        <input type="hidden" name="changed" value="1">
+    <?php endif; ?>
 
     <div class="filter-row">
         <div class="filter-group filter-search">
@@ -287,10 +308,10 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
                     <?= icon('filter', 16) ?>
                 </button>
             <?php endif; ?>
-            <button type="submit" class="btn btn-primary btn-icon" title="Tìm kiếm">
-                <?= icon('search', 16) ?>
+            <button type="submit" class="btn btn-primary btn-filter-search" title="Tìm kiếm" aria-label="Tìm kiếm">
+                <?= icon('search', 16) ?> Tìm kiếm
             </button>
-            <a href="<?= e(route('ton-kho', ['mode' => $mode])) ?>" class="btn btn-ghost btn-icon" title="Đặt lại bộ lọc">
+            <a href="<?= e(route('ton-kho', ['mode' => $mode])) ?>" class="btn btn-filter-reset" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc">
                 <?= icon('repeat', 16) ?>
             </a>
         </div>
@@ -344,6 +365,15 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
                 </span>
             <?php endif; ?>
         </div>
+        <?php if ($mode === 'lot' && $showRecentChange): ?>
+            <a class="tk-recent-change"
+               href="<?= e(route('ton-kho', $baseFilterParams + ['mode' => 'lot', 'changed' => '1', 'ackChanged' => $recentChangeMarker])) ?>"
+               title="Các lô có biến động tồn kho trong 24 giờ gần nhất">
+                <?= icon('bell', 15) ?>
+                Tồn kho mới thay đổi
+                <span class="badge"><?= number_format($recentChangeCount, 0, ',', '.') ?></span>
+            </a>
+        <?php endif; ?>
     </div>
 
     <div class="table-wrap" style="overflow-x: auto; margin: 0;">
@@ -475,13 +505,14 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
                         <th>Vị trí lưu trữ</th>
                         <th class="num"><a class="sort-link" href="<?= e($sortUrl('ton')) ?>">Tồn<?= $sortIcon('ton') ?></a></th>
                         <th class="num"><a class="sort-link" href="<?= e($sortUrl('kd')) ?>">Khả dụng<?= $sortIcon('kd') ?></a></th>
-                        <th style="text-align: center; width: 72px;">Thao tác</th>
+                        <th class="nowrap">Ngày sửa đổi</th>
+                        <th style="text-align: center; width: 90px;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (empty($rows)): ?>
                     <tr>
-                        <td colspan="7" class="empty-row" style="text-align: center; color: var(--muted); padding: 36px 0;">
+                        <td colspan="8" class="empty-row" style="text-align: center; color: var(--muted); padding: 36px 0;">
                             Không có dòng tồn kho nào khớp bộ lọc.
                         </td>
                     </tr>
@@ -496,7 +527,7 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
                             </td>
                             <td><?= e($r['tenHangHoa']) ?></td>
                             <td class="nowrap">
-                                <span class="<?= $badgeHSD($r['mucHanSuDung']) ?>"><?= e($r['mucHanSuDung']) ?></span>
+                                <span class="<?= $badgeHSD($r['mucHanSuDung']) ?>"><?= e($labelHSD($r['mucHanSuDung'])) ?></span>
                                 <?php if ($qcNotOk): ?>
                                     <span class="badge badge-danger" style="margin-left: 4px;">QC: <?= e($r['trangThaiQC']) ?></span>
                                 <?php endif; ?>
@@ -508,8 +539,9 @@ $coLocHanSuDung = ($f['tuNgay'] ?? '') !== '' || ($f['denNgay'] ?? '') !== '';
                                     ? '<span style="color:#15803d;">' . fmt_number($r['soLuongKhaDung'], 2) . '</span>'
                                     : '<span class="diff-minus">0</span>' ?>
                             </td>
+                            <td class="nowrap"><?= e(fmt_datetime($r['ngayCapNhatCuoi'] ?? null)) ?></td>
                             <td style="text-align: center;" onclick="event.stopPropagation()">
-                                <a class="tk-act" href="<?= e($detailUrl) ?>" title="Xem chi tiết"><?= icon('eye', 16) ?></a>
+                                <a class="btn btn-sm" href="<?= e($detailUrl) ?>">Chi tiết</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

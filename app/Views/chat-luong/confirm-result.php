@@ -68,11 +68,9 @@ $quayLaiDanhSachUrl = $taoUrl($thamSoLoc);
 $moFormXacNhanUrl = $taoUrl(array_merge($thamSoLoc, ['maChiTiet' => $loHang['maLoHang'] ?? $maChiTiet, 'maBienBan' => $maBienBan, 'hanhDong' => 'xacNhan']));
 $xemChiTietUrl = $taoUrl(array_merge($thamSoLoc, ['maChiTiet' => $loHang['maLoHang'] ?? $maChiTiet, 'maBienBan' => $maBienBan]));
 $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-$iconXem = $svg . '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
 $iconXacNhan = $svg . '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3"/><path d="m9 14 2 2 4-4"/></svg>';
 $iconTrangTruoc = $svg . '<path d="m15 18-6-6 6-6"/></svg>';
 $iconTrangSau = $svg . '<path d="m9 18 6-6-6-6"/></svg>';
-$styleIcon = 'display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0;';
 ?>
 
 <style>
@@ -117,8 +115,8 @@ $styleIcon = 'display: inline-flex; align-items: center; justify-content: center
                 <input type="date" id="denNgay" name="denNgay" value="<?= $e($denNgay) ?>" style="height: 40px; min-height: 40px; max-height: 40px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; margin-bottom: 0; width: 100%;">
             </div>
             <div class="filter-actions" style="margin: 0; padding: 0; align-self: end; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;">
-                <button type="submit" class="btn btn-primary" style="height: 40px; box-sizing: border-box; padding: 0 16px; margin: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">Tìm kiếm</button>
-                <a href="<?= $e($confirmUrl) ?>" class="btn" style="height: 40px; box-sizing: border-box; padding: 0 16px; margin: 0; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap;">Làm mới</a>
+                <button type="submit" class="btn btn-primary btn-filter-search"><?= icon('search', 16) ?> Tìm kiếm</button>
+                <a href="<?= $e($confirmUrl) ?>" class="btn btn-filter-reset" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><?= icon('repeat', 16) ?></a>
             </div>
         </div>
     </form>
@@ -161,7 +159,7 @@ $styleIcon = 'display: inline-flex; align-items: center; justify-content: center
                             <td><?= $e($dinhDangNgay($lh['thoiGianTiepNhan'])) ?></td>
                             <td><span class="badge badge-warn"><?= $e($lh['trangThaiChatLuong']) ?></span></td>
                             <td class="w-actions">
-                                <a href="<?= $e($linkChiTiet) ?>" class="btn btn-sm" title="Xem chi tiết lô hàng" aria-label="Xem chi tiết lô hàng" style="<?= $e($styleIcon) ?> color: #2563eb;"><?= $iconXem ?></a>
+                                <a href="<?= $e($linkChiTiet) ?>" class="btn btn-sm">Chi tiết</a>
                             </td>
                         </tr>
                     <?php endforeach; ?>

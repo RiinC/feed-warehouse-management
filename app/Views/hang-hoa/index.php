@@ -42,7 +42,7 @@ $canStop = can('hang-hoa', 'stop');
         'empty'   => $error ? 'Không thể thực hiện tra cứu' : ($hasFilter ? 'Không tìm thấy hàng hóa phù hợp' : 'Chưa có hàng hóa nào.'),
         'actions' => function ($r) use ($canEdit, $canStop, $listQuery) {
             $id = ['id' => $r['maHangHoa']] + $listQuery;
-            $h = '<a class="btn btn-sm" href="' . e(route('hang-hoa', ['mode' => 'view'] + $id)) . '">Xem</a> ';
+            $h = '<a class="btn btn-sm" href="' . e(route('hang-hoa', ['mode' => 'view'] + $id)) . '">Chi tiết</a> ';
             if ($canEdit) {
                 $h .= '<a class="btn btn-sm" href="' . e(route('hang-hoa', ['mode' => 'edit'] + $id)) . '">Sửa</a> ';
             }

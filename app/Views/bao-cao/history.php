@@ -82,8 +82,8 @@ $coQuyenXoa = $laQuanLyKho && $maNhanVienHienTai !== '' && can('bao-cao', 'delet
                 </select>
             </div>
             <div class="filter-actions">
-                <button type="submit" class="btn btn-primary">Áp dụng bộ lọc</button>
-                <a class="btn" href="<?= $e($urlLichSu) ?>">Đặt lại</a>
+                <button type="submit" class="btn btn-primary btn-filter-search"><?= icon('search', 16) ?> Tìm kiếm</button>
+                <a class="btn btn-filter-reset" href="<?= $e($urlLichSu) ?>" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><?= icon('repeat', 16) ?></a>
             </div>
         </div>
     </form>
@@ -112,9 +112,7 @@ $coQuyenXoa = $laQuanLyKho && $maNhanVienHienTai !== '' && can('bao-cao', 'delet
                     <td><?= $e($date($r['thoiGianGui'] ?? null, 'd/m/Y H:i:s')) ?></td>
                     <td><?php if (($r['trangThai'] ?? '') === 'Chưa xem'): ?><strong>Chưa xem</strong><?php else: ?><?= $e($r['trangThai'] ?? '—') ?><?php endif; ?></td>
                     <td class="w-actions"<?= $laQuanLyKho ? ' style="min-width:110px"' : '' ?>><div class="cell-actions"<?= $laQuanLyKho ? ' style="display:flex;flex-direction:row;flex-wrap:nowrap;align-items:center;gap:6px"' : '' ?>>
-                        <a class="btn btn-sm" style="color:#2563eb" href="<?= $e($url.'/detail?'.http_build_query(['maBaoCao'=>$r['maBaoCao'] ?? ''])) ?>" title="Xem chi tiết báo cáo" aria-label="<?= $e('Xem chi tiết báo cáo '.($r['maBaoCao'] ?? '')) ?>">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                        </a>
+                        <a class="btn btn-sm" href="<?= $e($url.'/detail?'.http_build_query(['maBaoCao'=>$r['maBaoCao'] ?? ''])) ?>">Chi tiết</a>
                         <?php if ($coQuyenXoa
                             && ($r['trangThai'] ?? '') === 'Đã gửi'
                             && ($r['maNhanVienGui'] ?? '') === $maNhanVienHienTai

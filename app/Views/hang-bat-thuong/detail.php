@@ -16,6 +16,10 @@ $badgeLoai = [
     'Rách vỡ' => 'badge badge-warn',
     'Hư hỏng' => 'badge badge-danger',
     'Hết hạn' => 'badge badge-danger',
+    'Ẩm mốc' => 'badge badge-danger',
+    'Nhiễm bẩn' => 'badge badge-danger',
+    'Sai quy cách' => 'badge badge-warn',
+    'Côn trùng' => 'badge badge-danger',
 ];
 
 $dangXuLy = null;

@@ -193,40 +193,18 @@ $ketThuc = $tongSoLoHang > 0
 
                 <button
                     type="submit"
-                    class="btn btn-primary"
-                    style="
-                        height: 40px;
-                        min-height: 40px;
-                        max-height: 40px;
-                        box-sizing: border-box;
-                        padding: 0 16px;
-                        margin: 0;
-                        display: inline-flex;
-                        align-items: center;
-                        justify-content: center;
-                        white-space: nowrap;
-                    "
+                    class="btn btn-primary btn-filter-search"
                 >
-                    Áp dụng bộ lọc
+                    <?= icon('search', 16) ?> Tìm kiếm
                 </button>
 
                 <a
                     href="<?= $e($indexUrl) ?>"
-                    class="btn"
-                    style="
-                        height: 40px;
-                        min-height: 40px;
-                        max-height: 40px;
-                        box-sizing: border-box;
-                        padding: 0 16px;
-                        margin: 0;
-                        display: inline-flex;
-                        align-items: center;
-                        justify-content: center;
-                        white-space: nowrap;
-                    "
+                    class="btn btn-filter-reset"
+                    title="Làm mới bộ lọc"
+                    aria-label="Làm mới bộ lọc"
                 >
-                    Đặt lại
+                    <?= icon('repeat', 16) ?>
                 </a>
 
             </div>
@@ -426,12 +404,12 @@ $ketThuc = $tongSoLoHang > 0
 
                                 <div class="cell-actions">
 
-                                    <!-- UC07 - Xem chi tiết -->
+                                    <!-- UC07 - Chi tiết -->
                                     <a
                                         href="<?= $e($chiTietUrl) ?>"
                                         class="btn btn-sm"
                                     >
-                                        Xem chi tiết
+                                        Chi tiết
                                     </a>
 
                                     <!-- UC08 - Chỉ kiểm tra mới khi chưa có biên bản chờ duyệt -->

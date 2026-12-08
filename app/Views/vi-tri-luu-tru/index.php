@@ -14,7 +14,6 @@ render_search_form($fields, $_GET);
 render_data_table([
     'maViTri' => ['label' => 'Mã vị trí', 'class' => 'w-code nowrap', 'render' => fn($r) => '<b>' . e($r['maViTri']) . '</b>'],
     'tenViTri' => ['label' => 'Tên vị trí', 'class' => 'wrap w-name'],
-    'tenKho' => ['label' => 'Kho', 'class' => 'wrap'],
     'tenKhuVuc' => ['label' => 'Khu vực', 'class' => 'wrap'],
     'sucChuaToiDa' => ['label' => 'Sức chứa (kg)', 'class' => 'num nowrap'],
     'daDung' => ['label' => 'Đang lưu trữ (kg)', 'class' => 'num nowrap'],
@@ -24,7 +23,7 @@ render_data_table([
     'stt' => true,
     'empty' => 'Chưa có vị trí lưu trữ phù hợp.',
     'actions' => function ($r) {
-        $html = '<a class="btn btn-sm" href="' . e(route('vi-tri-luu-tru/detail', ['id' => $r['maViTri']])) . '">Xem</a> ';
+        $html = '<a class="btn btn-sm" href="' . e(route('vi-tri-luu-tru/detail', ['id' => $r['maViTri']])) . '">Chi tiết</a> ';
         if (can('vi-tri-luu-tru', 'edit')) {
             $html .= '<a class="btn btn-sm" href="' . e(route('vi-tri-luu-tru/edit', ['id' => $r['maViTri']])) . '">Sửa</a> ';
         }

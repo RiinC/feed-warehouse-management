@@ -67,8 +67,8 @@ $ketThuc = $danhSachPhieuNhapKho ? $offset + count($danhSachPhieuNhapKho) : 0;
                 <input type="date" id="uc11-denNgay" name="denNgay" value="<?= $e($denNgay) ?>">
             </div>
             <div class="filter-actions uc11-actions">
-                <button type="submit" class="btn btn-primary">Áp dụng bộ lọc</button>
-                <a class="btn" href="<?= $e($url) ?>">Đặt lại</a>
+                <button type="submit" class="btn btn-primary btn-filter-search"><?= icon('search', 16) ?> Tìm kiếm</button>
+                <a class="btn btn-filter-reset" href="<?= $e($url) ?>" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><?= icon('repeat', 16) ?></a>
             </div>
         </div>
     </form>
@@ -91,9 +91,7 @@ $ketThuc = $danhSachPhieuNhapKho ? $offset + count($danhSachPhieuNhapKho) : 0;
                     <td><?= $e(trim((string)($phieu['tenNhanVienLap'] ?? '')) ?: '—') ?></td>
                     <td><?= $e($date($phieu['ngayLapPhieu'] ?? $phieu['ngayNhapKho'] ?? null)) ?></td>
                     <td class="w-actions"><div class="cell-actions">
-                        <a class="btn btn-sm uc11-eye" href="<?= $e($taoUrl(['maChiTiet'=>$phieu['maPhieuNhapKho']])) ?>" title="Xem chi tiết phiếu" aria-label="<?= $e('Xem chi tiết phiếu ' . $phieu['maPhieuNhapKho']) ?>">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-                        </a>
+                        <a class="btn btn-sm" href="<?= $e($taoUrl(['maChiTiet'=>$phieu['maPhieuNhapKho']])) ?>">Chi tiết</a>
                     </div></td>
                 </tr>
             <?php endforeach; endif; ?>

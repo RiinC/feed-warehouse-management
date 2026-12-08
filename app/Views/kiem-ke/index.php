@@ -76,6 +76,11 @@
     cursor: pointer;
     transition: all .15s ease;
 }
+.filter-buttons button:not(.btn-icon) {
+    height: 36px;
+    padding: 0 12px;
+    white-space: nowrap;
+}
 .filter-buttons .btn-ghost {
     background: #ffffff;
     border: 1px solid #d0d5dd;
@@ -374,10 +379,10 @@
             </div>
 
             <div class="filter-buttons">
-                <button type="submit" class="btn btn-primary btn-icon" title="Tìm kiếm">
-                    <?= icon('search', 16) ?>
+                <button type="submit" class="btn btn-primary btn-filter-search" title="Tìm kiếm" aria-label="Tìm kiếm">
+                    <?= icon('search', 16) ?> Tìm kiếm
                 </button>
-                <a href="<?= e(route('kiem-ke')) ?>" class="btn btn-ghost btn-icon" title="Đặt lại bộ lọc">
+                <a href="<?= e(route('kiem-ke')) ?>" class="btn btn-filter-reset" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc">
                     <?= icon('repeat', 16) ?>
                 </a>
             </div>
@@ -396,29 +401,30 @@
             <table class="table" id="masterTable">
                 <thead>
                     <tr>
-                        <th style="width: 15%;">Mã biên bản</th>
+                        <th class="w-stt" style="width: 5%;">STT</th>
+                        <th style="width: 12%;">Mã biên bản</th>
                         <th style="width: 13%;">Loại kiểm kê</th>
                         <?php if (!empty($isWarehouseScoped)): ?>
-                            <th style="width: 17%;">Khu vực</th>
-                            <th style="width: 16%;">Người kiểm đếm</th>
+                            <th style="width: 16%;">Khu vực</th>
+                            <th style="width: 15%;">Người kiểm đếm</th>
                         <?php else: ?>
-                            <th style="width: 16%;">Kho</th>
+                            <th style="width: 15%;">Kho</th>
                             <th style="width: 14%;">Khu vực</th>
                         <?php endif; ?>
-                        <th style="width: 15%;">Ngày lập</th>
+                        <th style="width: 14%;">Ngày lập</th>
                         <th style="width: 12%;">Trạng thái</th>
-                        <th style="width: 12%; text-align: center;">Thao tác</th>
+                        <th style="width: 13%; text-align: center;">Thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (empty($rows)): ?>
                     <tr>
-                        <td colspan="7" class="empty-row" style="text-align: center; color: var(--muted); padding: 32px 0;">
+                        <td colspan="8" class="empty-row" style="text-align: center; color: var(--muted); padding: 32px 0;">
                             Không tìm thấy biên bản kiểm kê nào phù hợp với điều kiện tìm kiếm.
                         </td>
                     </tr>
                 <?php else: ?>
-                    <?php foreach ($rows as $r):
+                    <?php foreach ($rows as $loopIndex => $r):
                         $ma = $r['maBienBanKiemKe'];
                         $daGhi = (int)($r['soDaGhi'] ?? 0);
                         $isPending = ($r['trangThai'] === 'Chờ xử lý');
@@ -436,8 +442,10 @@
                         $kvName = !empty($r['tenKhuVuc']) ? $r['tenKhuVuc'] : 'Toàn kho';
                         $rawNgay = !empty($r['ngayBatDau']) ? $r['ngayBatDau'] : null;
                         $ngayFmt = $rawNgay ? date('d/m/Y H:i', strtotime($rawNgay)) : '—';
+                        $stt = (($page - 1) * $perPage) + $loopIndex + 1;
                     ?>
                         <tr onclick="window.location.href = '<?= e($detailUrl) ?>';">
+                            <td><?= $stt ?></td>
                             <td>
                                 <a href="<?= e($detailUrl) ?>" onclick="event.stopPropagation();" style="font-weight: 600; color: #2563eb; text-decoration: none;">
                                     <?= e($ma) ?>
@@ -455,9 +463,7 @@
                             <td><?= inventory_status_badge($r['trangThai']) ?></td>
                             <td style="text-align: center;" onclick="event.stopPropagation();">
                                 <div class="actions-slot-wrap">
-                                    <a class="act" title="Xem chi tiết" href="<?= e($detailUrl) ?>">
-                                        <?= icon('eye', 16) ?>
-                                    </a>
+                                    <a class="btn btn-sm" href="<?= e($detailUrl) ?>">Chi tiết</a>
                                     <?php if ($isReviewing && $isManager): ?>
                                         <a class="act" title="Kiểm tra & xác nhận" href="<?= e($detailUrl) ?>" style="color: #16a34a;">
                                             <?= icon('check', 16) ?>

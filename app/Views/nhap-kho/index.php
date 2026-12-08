@@ -50,8 +50,8 @@ $ketThuc = $danhSachLoHang ? min($offset + count($danhSachLoHang), $tongSoLoHang
                     style="height:40px; min-height:40px; box-sizing:border-box; margin-bottom:0; padding-top:0; padding-bottom:0;">
             </div>
             <div class="filter-actions" style="display:flex; gap:8px; align-items:center; align-self:end; margin:0; padding:0; flex-wrap:wrap;">
-                <button type="submit" class="btn btn-primary" style="height:40px; box-sizing:border-box; padding:0 16px; margin:0; white-space:nowrap;">Áp dụng bộ lọc</button>
-                <a href="<?= $e($indexUrl) ?>" class="btn" style="height:40px; box-sizing:border-box; padding:0 16px; margin:0; display:inline-flex; align-items:center; white-space:nowrap;">Đặt lại</a>
+                <button type="submit" class="btn btn-primary btn-filter-search"><?= icon('search', 16) ?> Tìm kiếm</button>
+                <a href="<?= $e($indexUrl) ?>" class="btn btn-filter-reset" title="Làm mới bộ lọc" aria-label="Làm mới bộ lọc"><?= icon('repeat', 16) ?></a>
             </div>
         </div>
     </form>

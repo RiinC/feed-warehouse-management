@@ -26,7 +26,8 @@ $canRecord = $isStaff && in_array($trangThai, ['Chờ xử lý', 'Từ chối'],
 // (mỗi dòng chênh lệch phải có phương án xử lý ở trạng thái 'Hoàn tất' — đã thi hành).
 $soChuaXuLy = (int)($tienDo['soChuaXuLy'] ?? 0);
 $daXuLyXongChenhLech = ($soChuaXuLy === 0);
-$canReview = $isManager && $isReviewing && $daXuLyXongChenhLech;
+$canReturn = $isManager && $isReviewing;
+$canReview = $canReturn && $daXuLyXongChenhLech;
 
 // Kiểm tra xem biên bản có dòng chênh lệch nào không
 $coChenhLech = false;
@@ -98,15 +99,16 @@ $nutChenhLechXemLai = $isCompleted;
         <?php endif; ?>
 
         <!-- Nút Từ chối (màu đỏ) & Xác nhận (màu xanh lá) cho Quản lý kho, bỏ icon -->
-        <?php if ($canReview): ?>
+        <?php if ($canReturn): ?>
             <button type="button" class="btn" onclick="confirmReturn('<?= e($bb['maBienBanKiemKe']) ?>')" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: none; background: #dc2626; color: #ffffff; font-size: 13.5px; font-weight: 600; cursor: pointer;">
-                Từ chối
+                Yêu cầu kiểm kê lại
             </button>
+        <?php endif; ?>
+        <?php if ($canReview): ?>
             <button type="button" class="btn" onclick="confirmAccept('<?= e($bb['maBienBanKiemKe']) ?>')" style="height: 36px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; border: none; background: #16a34a; color: #ffffff; font-size: 13.5px; font-weight: 600; cursor: pointer;">
                 Xác nhận
             </button>
-        <?php elseif ($isManager && $isReviewing): ?>
-            <!-- Chưa xử lý xong chênh lệch: ẩn nút Xác nhận / Từ chối, hiển thị nhắc việc -->
+        <?php elseif ($canReturn): ?>
             <span title="Chỉ được xác nhận hoàn thành sau khi xử lý xong toàn bộ chênh lệch." style="height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; background: #fff7ed; border: 1px solid #fed7aa; color: #b45309; font-size: 13px; font-weight: 600; white-space: nowrap;">
                 Còn <?= $soChuaXuLy ?> chênh lệch chưa xử lý
             </span>
@@ -245,14 +247,14 @@ function confirmAccept(ma) {
 function confirmReturn(ma) {
     fwModal.prompt({
         title: 'Từ chối kết quả kiểm kê',
-        htmlMessage: 'Nhập lý do từ chối biên bản kiểm kê <strong>' + ma + '</strong> để nhân viên kiểm đếm điều chỉnh:',
-        label: 'Lý do từ chối',
-        placeholder: 'Nhập lý do từ chối...',
+        htmlMessage: 'Trả biên bản <strong>' + ma + '</strong> để kiểm đếm lại. Số liệu sổ sách cho lần kiểm đếm lại sẽ lấy theo tồn hiện tại. Hãy hủy các phương án chưa thi hành trước.',
+        label: 'Lý do yêu cầu kiểm kê lại',
+        placeholder: 'Nhập lý do cần kiểm kê lại...',
         required: true,
-        requiredMsg: 'Vui lòng nêu lý do từ chối để nhân viên kiểm đếm điều chỉnh.',
+        requiredMsg: 'Vui lòng nêu lý do cần kiểm kê lại.',
         tone: 'danger',
         icon: '!',
-        okText: 'Từ chối',
+        okText: 'Trả kiểm kê lại',
         okColor: '#dc2626',
         onConfirm: function (lyDo) {
             fwModal.postForm('<?= e(route('kiem-ke/return')) ?>', {

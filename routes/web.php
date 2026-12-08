@@ -126,6 +126,7 @@ $router->post('kiem-ke/propose', [KiemKeController::class, 'propose'], 'kiem-ke'
 $router->post('kiem-ke/approve', [KiemKeController::class, 'approveProposal'], 'kiem-ke', 'approve');
 $router->post('kiem-ke/reject', [KiemKeController::class, 'rejectProposal'], 'kiem-ke', 'approve');
 $router->post('kiem-ke/execute', [KiemKeController::class, 'executeProposal'], 'kiem-ke', 'handle');
+$router->post('kiem-ke/cancel-proposal', [KiemKeController::class, 'cancelProposal'], 'kiem-ke', 'handle');
 $router->post('kiem-ke/close', [KiemKeController::class, 'close'], 'kiem-ke', 'handle');
 $router->post('kiem-ke/cancel', [KiemKeController::class, 'cancel'], 'kiem-ke', 'handle');
 
